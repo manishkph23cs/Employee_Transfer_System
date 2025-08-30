@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Operator Form</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"> <!-- Responsive -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light d-flex flex-column min-vh-100">
+
+  <!-- 🔹 Header -->
+  {% include 'header.html' %}
+
+  <!-- 🔹 Operator Form -->
+  <main class="flex-fill">
+    <div class="container my-4">
+      <div class="row justify-content-center">
+        <div class="col-12 col-sm-10 col-md-8 col-lg-6">
+          <div class="card shadow-lg p-4 rounded-4">
+            <h3 class="text-center text-primary fw-semibold mb-4">Operator Form</h3>
+
+            <form method="POST" action="/operator_form">
+
+              <!-- District -->
+              <div class="mb-3">
+                <label class="form-label">District</label>
+                <select name="district" class="form-select" required>
+                  <option value="">Select District</option>
+                  <option value="Patna">Patna</option>
+                  <option value="Nalanda">Nalanda</option>
+                  <option value="Gaya">Gaya</option>
+                  <option value="Bhagalpur">Bhagalpur</option>
+                </select>
+              </div>
+
+              <!-- Block -->
+              <div class="mb-3">
+                <label class="form-label">Block</label>
+                <select name="block" class="form-select" required>
+                  <option value="">Select Block</option>
+                  <option value="Block A">Block A</option>
+                  <option value="Block B">Block B</option>
+                  <option value="Block C">Block C</option>
+                </select>
+              </div>
+
+              <!-- Cluster -->
+              <div class="mb-3">
+                <label class="form-label">Cluster</label>
+                <select name="cluster" class="form-select" required>
+                  <option value="">Select Cluster</option>
+                  <option value="Cluster 1">Cluster 1</option>
+                  <option value="Cluster 2">Cluster 2</option>
+                  <option value="Cluster 3">Cluster 3</option>
+                </select>
+              </div>
+
+              <!-- School Name -->
+              <div class="mb-3">
+                <label class="form-label">School Name</label>
+                <select name="school_name" class="form-select" required>
+                  <option value="">Select School</option>
+                  <option value="School 1">School 1</option>
+                  <option value="School 2">School 2</option>
+                  <option value="School 3">School 3</option>
+                </select>
+              </div>
+
+              <!-- Category -->
+              <div class="mb-3">
+                <label class="form-label">Category</label>
+                <select name="category" class="form-select" required>
+                  <option value="">Select Category</option>
+                  <option value="1-5">1 to 5 (Primary)</option>
+                  <option value="6-8">6 to 8 (Middle)</option>
+                  <option value="9-12">9 to 12 (High + Higher Secondary)</option>
+                </select>
+              </div>
+
+              <!-- Submit Button -->
+              <button type="submit" class="btn btn-success w-100 fw-semibold">Submit</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 🔹 Footer -->
+  {% include 'footer.html' %}
+
+</body>
+</html>
