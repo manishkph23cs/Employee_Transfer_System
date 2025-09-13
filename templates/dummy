@@ -1,0 +1,83 @@
+@app.route('/employee_entry', methods=['GET', 'POST'])
+def employee_entry():
+    if request.method == 'POST':
+        # Collect form data from your employee_entry.html inputs
+        data = {
+            'teacher_name': request.form.get('teacher_name'),
+            'father_name': request.form.get('father_name'),
+            'mother_name': request.form.get('mother_name'),
+            'dob': request.form.get('dob'),
+            'gender': request.form.get('gender'),
+            'category': request.form.get('category'),
+            'mobile': request.form.get('mobile'),
+            'email': request.form.get('email'),
+            'aadhaar': request.form.get('aadhaar'),
+            'pan': request.form.get('pan'),
+            'marital_status': request.form.get('marital_status'),
+            'blood_group': request.form.get('blood_group'),
+            'religion': request.form.get('religion'),
+            'nationality': request.form.get('nationality'),
+            'disability': request.form.get('disability'),
+            'joining_date': request.form.get('joining_date'),
+            'joining_type': request.form.get('joining_type'),
+            'designation': request.form.get('designation'),
+            'working_status': request.form.get('working_status'),
+            'district': request.form.get('district'),
+            'block': request.form.get('block'),
+            'school': request.form.get('school'),
+            'priority1': request.form.get('priority1'),
+            'priority2': request.form.get('priority2'),
+            'priority3': request.form.get('priority3'),
+            'native_priority1': request.form.get('native_priority1'),
+            'native_priority2': request.form.get('native_priority2'),
+            'native_priority3': request.form.get('native_priority3'),
+            'spouse_name': request.form.get('spouse_name'),
+            'spouse_id': request.form.get('spouse_id'),
+            'spouse_designation': request.form.get('spouse_designation'),
+            'spouse_district': request.form.get('spouse_district'),
+            'spouse_block': request.form.get('spouse_block'),
+            'spouse_school': request.form.get('spouse_school'),
+        }
+
+        # Minimal validation example
+        if not data['teacher_name'] or not data['mobile']:
+            flash("Teacher Name and Mobile Number are required!", "danger")
+            return render_template('employee_entry.html', data=data)
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                INSERT INTO teacher_profile (
+                    teacher_name, father_name, mother_name, dob, gender, category,
+                    mobile, email, aadhaar, pan, marital_status, blood_group, religion,
+                    nationality, disability, joining_date, joining_type, designation,
+                    working_status, district, block, school,
+                    priority1, priority2, priority3,
+                    native_priority1, native_priority2, native_priority3,
+                    spouse_name, spouse_id, spouse_designation,
+                    spouse_district, spouse_block, spouse_school
+                ) VALUES (
+                    %(teacher_name)s, %(father_name)s, %(mother_name)s, %(dob)s, %(gender)s, %(category)s,
+                    %(mobile)s, %(email)s, %(aadhaar)s, %(pan)s, %(marital_status)s, %(blood_group)s, %(religion)s,
+                    %(nationality)s, %(disability)s, %(joining_date)s, %(joining_type)s, %(designation)s,
+                    %(working_status)s, %(district)s, %(block)s, %(school)s,
+                    %(priority1)s, %(priority2)s, %(priority3)s,
+                    %(native_priority1)s, %(native_priority2)s, %(native_priority3)s,
+                    %(spouse_name)s, %(spouse_id)s, %(spouse_designation)s,
+                    %(spouse_district)s, %(spouse_block)s, %(spouse_school)s
+                )
+            """, data)
+            conn.commit()
+            flash("Teacher information saved successfully!", "success")
+            return redirect(url_for('employee_entry'))  # or another page
+        except Exception as e:
+            conn.rollback()
+            flash(f"Error saving data: {str(e)}", "danger")
+            return render_template('employee_entry.html', data=data)
+        finally:
+            cur.close()
+            conn.close()
+
+    # GET request
+    return render_template('employee_entry.html')

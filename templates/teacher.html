@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Teacher Details</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+
+  <script>
+    // 🔹 Fetch Teacher Details by ID
+    async function fetchTeacherDetails() {
+      const code = document.getElementById("input_id").value;
+      if (!code) {
+        alert("Please enter the Teacher ID");
+        return;
+      }
+      const response = await fetch(`/get_school_details/${code}`);
+      if (response.ok) {
+        const data = await response.json();
+        if (data.found) {
+          document.getElementById("district").value = data.district;
+          document.getElementById("block_name").value = data.block_name;
+          document.getElementById("cluster_name").value = data.cluster_name;
+          document.getElementById("cluster_code").value = data.cluster_code;
+          document.getElementById("school_udise_code").value = data.school_udise_code;
+          document.getElementById("school_name").value = data.school_name;
+          document.getElementById("category_name").value = data.category_name;
+          document.getElementById("headmaster_name").value = data.headmaster_name;
+        } else {
+          alert("No record found for this ID.");
+          clearFields();
+        }
+      } else {
+        alert("Error fetching details.");
+      }
+    }
+
+    // 🔹 Save Teacher Details
+    async function saveTeacherDetails() {
+      const code = document.getElementById("input_id").value;
+      if (!code) {
+        alert("Enter an ID before saving.");
+        return;
+      }
+      const payload = {
+        id: code,
+        district: document.getElementById("district").value,
+        block_name: document.getElementById("block_name").value,
+        cluster_name: document.getElementById("cluster_name").value,
+        cluster_code: document.getElementById("cluster_code").value,
+        school_udise_code: document.getElementById("school_udise_code").value,
+        school_name: document.getElementById("school_name").value,
+        category_name: document.getElementById("category_name").value,
+        headmaster_name: document.getElementById("headmaster_name").value
+      };
+      const response = await fetch("/update_teacher", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+      alert(result.message || result.error);
+    }
+
+    function clearFields() {
+      document.getElementById("district").value = "";
+      document.getElementById("block_name").value = "";
+      document.getElementById("cluster_name").value = "";
+      document.getElementById("cluster_code").value = "";
+      document.getElementById("school_udise_code").value = "";
+      document.getElementById("school_name").value = "";
+      document.getElementById("category_name").value = "";
+      document.getElementById("headmaster_name").value = "";
+    }
+  </script>
+</head>
+<body>
+  <div class="container mt-4">
+    <div class="card shadow p-4 rounded-4">
+      <h2 class="text-center text-primary mb-4">Teacher Details</h2>
+      
+      <div class="mb-3 d-flex">
+        <input type="text" id="input_id" class="form-control me-2" placeholder="Enter Teacher ID">
+        <button type="button" class="btn btn-secondary me-2" onclick="fetchTeacherDetails()">Fetch</button>
+        <button type="button" class="btn btn-success" onclick="saveTeacherDetails()">Save</button>
+      </div>
+
+      <div class="mb-3"><label>District</label><input type="text" id="district" class="form-control"></div>
+      <div class="mb-3"><label>Block Name</label><input type="text" id="block_name" class="form-control"></div>
+      <div class="mb-3"><label>Cluster Name</label><input type="text" id="cluster_name" class="form-control"></div>
+      <div class="mb-3"><label>Cluster Code</label><input type="text" id="cluster_code" class="form-control"></div>
+      <div class="mb-3"><label>School UDISE Code</label><input type="text" id="school_udise_code" class="form-control"></div>
+      <div class="mb-3"><label>School Name</label><input type="text" id="school_name" class="form-control"></div>
+      <div class="mb-3"><label>Category Name</label><input type="text" id="category_name" class="form-control"></div>
+      <div class="mb-3"><label>Headmaster Name</label><input type="text" id="headmaster_name" class="form-control"></div>
+    </div>
+  </div>
+</body>
+</html>
+

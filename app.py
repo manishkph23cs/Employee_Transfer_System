@@ -1,0 +1,632 @@
+import re
+import math
+from datetime import datetime
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from werkzeug.security import generate_password_hash, check_password_hash
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
+app = Flask(__name__)
+app.secret_key = 'your_secret_key'
+
+def get_db_connection():
+    return psycopg2.connect(
+        dbname="employee_portal",
+        user="postgres",
+        password="admin",
+        host="localhost",
+        port="5432"
+    )
+
+# ------------------------
+# Utility functions
+# ------------------------
+def haversine_km(lat1, lon1, lat2, lon2):
+    """Return distance in kilometers between two lat/lon points using Haversine."""
+    R = 6371.0  # Earth radius in km
+    lat1_rad = math.radians(lat1)
+    lon1_rad = math.radians(lon1)
+    lat2_rad = math.radians(lat2)
+    lon2_rad = math.radians(lon2)
+    dlat = lat2_rad - lat1_rad
+    dlon = lon2_rad - lon1_rad
+    a = math.sin(dlat/2)**2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(dlon/2)**2
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1-a))
+    return R * c
+
+# Map subjects to vacancy column names in primary1_5.
+# Adjust this mapping to match your actual vacancy schema.
+SUBJECT_VAC_COL_MAP = {
+    "GENERAL": "vac_sub1",
+    "URDU": "vac_sub2",
+    "BANGLA": "vac_sub3",
+    # add more mappings as required
+}
+
+# ------------------------
+# Authentication
+# ------------------------
+@app.route('/')
+def home():
+    return redirect(url_for('login'))
+
+@app.route('/signup', methods=['GET', 'POST'])
+def signup():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    if request.method == 'POST':
+        user_id = request.form['user_id']
+        password = request.form['password']
+        user_type = request.form['user_type']
+        state = request.form['state']
+        hashed_password = generate_password_hash(password)
+        try:
+            cur.execute(
+                "INSERT INTO users (user_id, password, user_type, state) VALUES (%s, %s, %s, %s)",
+                (user_id, hashed_password, user_type, state)
+            )
+            conn.commit()
+            flash("Signup successful! Please login.", "success")
+            return redirect(url_for('login'))
+        except Exception as e:
+            conn.rollback()
+            flash("Error: " + str(e), "danger")
+        finally:
+            cur.close()
+            conn.close()
+    states = ["Bihar", "Jharkhand", "UP", "MP"]
+    return render_template('signup.html', states=states)
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        user_id = request.form['user_id']
+        password = request.form['password']
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute("SELECT password, user_type FROM users WHERE user_id = %s", (user_id,))
+        user = cur.fetchone()
+        conn.close()
+        if user and check_password_hash(user[0], password):
+            session['user_id'] = user_id
+            session['user_type'] = user[1]
+            if user[1].lower() == "nodal":
+                return redirect(url_for('nodal_dashboard'))
+            elif user[1].lower() == "operator":
+                return redirect(url_for('operator_dashboard'))
+            else:
+                flash("Invalid user type", "danger")
+        else:
+            flash("Invalid credentials", "danger")
+    return render_template('login.html')
+
+@app.route('/nodal')
+def nodal_dashboard():
+    if 'user_id' not in session or session.get('user_type', '').lower() != 'nodal':
+        flash("Unauthorized! Please login as Nodal", "danger")
+        return redirect(url_for('login'))
+    return render_template('nodal.html', user_type="Nodal")
+
+@app.route('/operator')
+def operator_dashboard():
+    if 'user_id' not in session or session.get('user_type', '').lower() != 'operator':
+        flash("Unauthorized! Please login as Operator", "danger")
+        return redirect(url_for('login'))
+    return render_template('index.html', user_type="Operator")
+
+@app.route('/logout')
+def logout():
+    session.clear()
+    flash("Logged out successfully", "info")
+    return redirect(url_for('login'))
+
+# ------------------------
+# API endpoints for dynamic selects
+# ------------------------
+@app.route('/get_clusters_for_block/<block_name>')
+def get_clusters_for_block(block_name):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT DISTINCT cluster FROM primary1_5 WHERE block = %s ORDER BY cluster;",
+            (block_name,)
+        )
+        rows = cur.fetchall()
+        clusters = [row[0] for row in rows if row[0] is not None]
+        return jsonify(clusters)
+    except Exception as e:
+        return jsonify({"error": str(e)})
+    finally:
+        cur.close()
+        conn.close()
+
+@app.route('/get_schools_for_block_cluster/<block_name>/<cluster_name>')
+def get_schools_for_block_cluster(block_name, cluster_name):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT DISTINCT school_name FROM primary1_5 WHERE block = %s AND cluster = %s ORDER BY school_name;",
+            (block_name, cluster_name)
+        )
+        rows = cur.fetchall()
+        schools = [row[0] for row in rows if row[0] is not None]
+        return jsonify(schools)
+    except Exception as e:
+        return jsonify({"error": str(e)})
+    finally:
+        cur.close()
+        conn.close()
+
+@app.route('/get_udise_for_school/<school_name>')
+def get_udise_for_school(school_name):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT udise FROM primary1_5 WHERE school_name = %s", (school_name,))
+        row = cur.fetchone()
+        if row:
+            return jsonify({"udise": row[0]})
+        else:
+            return jsonify({"udise": ""})
+    except Exception as e:
+        return jsonify({"error": str(e)})
+    finally:
+        cur.close()
+        conn.close()
+
+# ------------------------
+# Employee Entry
+# ------------------------
+@app.route("/employee_entry", methods=["GET", "POST"])
+def employee_entry():
+    teacher_data = None
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+
+    try:
+        cur.execute("SELECT DISTINCT block FROM primary1_5 ORDER BY block;")
+        block_rows = cur.fetchall()
+        available_blocks = [row['block'] for row in block_rows if row.get('block')]
+    except Exception as e:
+        available_blocks = []
+        flash("Error fetching blocks: " + str(e), "danger")
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        teacher_id = (request.form.get("teacher_id") or "").strip()
+
+        if action == "search_teacher":
+            if not teacher_id:
+                flash("Please enter Teacher ID to search.", "danger")
+                cur.close()
+                conn.close()
+                return render_template("employee_entry.html", data=None, available_blocks=available_blocks)
+
+            cur.execute("SELECT * FROM teacher_profile WHERE teacher_id = %s", (teacher_id,))
+            teacher_data = cur.fetchone()
+            cur.close()
+            conn.close()
+            if not teacher_data:
+                flash("No teacher found with this ID. Please fill new details.", "warning")
+            return render_template("employee_entry.html",
+                                   data=teacher_data,
+                                   available_blocks=available_blocks)
+
+        # collect teacher details ...
+        teacher_name = (request.form.get("teacher_name") or "").strip()
+        father_name = request.form.get("father_name")
+        mother_name = request.form.get("mother_name")
+        date_of_birth_raw = request.form.get("date_of_birth")
+        gender = request.form.get("gender")
+        social_category = request.form.get("social_category")
+        mobile_number = (request.form.get("mobile_number") or "").strip()
+        email_id = (request.form.get("email_id") or "").strip()
+        aadhaar = request.form.get("aadhaar")
+        pan = request.form.get("pan")
+        marital_status = request.form.get("marital_status")
+        blood_group = request.form.get("blood_group")
+        religion = request.form.get("religion")
+        nationality = request.form.get("nationality")
+        specially_abled = (request.form.get("specially_abled") == "true")
+        joining_date_raw = request.form.get("joining_date")
+        joining_type = request.form.get("joining_type")
+        designation = request.form.get("designation")
+        working_status = request.form.get("working_status")
+        district = request.form.get("district")
+        block = request.form.get("block")
+        school = request.form.get("school")
+        subject = request.form.get("subject")
+
+        def parse_date(d):
+            if not d:
+                return None
+            try:
+                return datetime.strptime(d, "%Y-%m-%d").date()
+            except Exception:
+                return None
+
+        date_of_birth = parse_date(date_of_birth_raw)
+        joining_date = parse_date(joining_date_raw)
+
+        # Preferences now include udise
+        prefs = []
+        for i in range(1, 11):
+            prefs.extend([
+                request.form.get(f"block{i}") or None,
+                request.form.get(f"cluster{i}") or None,
+                request.form.get(f"school{i}") or None,
+                request.form.get(f"udise{i}") or None
+            ])
+
+        # validations
+        if not teacher_id:
+            flash("Teacher ID is required!", "danger")
+            cur.close()
+            conn.close()
+            return render_template("employee_entry.html", data=None, available_blocks=available_blocks)
+
+        if not teacher_name:
+            flash("Teacher Name is required!", "danger")
+            cur.close()
+            conn.close()
+            return render_template("employee_entry.html", data=None, available_blocks=available_blocks)
+
+        if not date_of_birth:
+            flash("Please provide a valid Date of Birth (YYYY-MM-DD).", "danger")
+            cur.close()
+            conn.close()
+            return render_template("employee_entry.html", data=None, available_blocks=available_blocks)
+
+        if not mobile_number or not re.match(r'^[6-9]\d{9}$', mobile_number):
+            flash("Enter a valid 10-digit Mobile Number starting with 6-9.", "danger")
+            cur.close()
+            conn.close()
+            return render_template("employee_entry.html", data=None, available_blocks=available_blocks)
+
+        if not email_id or not re.match(r'^[\w\.-]+@[\w\.-]+\.\w+$', email_id):
+            flash("Enter a valid Email ID!", "danger")
+            cur.close()
+            conn.close()
+            return render_template("employee_entry.html", data=None, available_blocks=available_blocks)
+
+        cur.execute("SELECT * FROM teacher_profile WHERE teacher_id = %s", (teacher_id,))
+        existing_teacher = cur.fetchone()
+
+        try:
+            if existing_teacher:
+                update_query = """
+                    UPDATE teacher_profile SET
+                        teacher_name=%s, father_name=%s, mother_name=%s,
+                        date_of_birth=%s, gender=%s, social_category=%s,
+                        mobile_number=%s, email_id=%s, aadhaar=%s, pan=%s,
+                        marital_status=%s, blood_group=%s, religion=%s, nationality=%s,
+                        specially_abled=%s, joining_date=%s, joining_type=%s,
+                        designation=%s, working_status=%s, district=%s, block=%s, school=%s,
+                        subject=%s,
+                        block1=%s, cluster1=%s, school1=%s, udise1=%s,
+                        block2=%s, cluster2=%s, school2=%s, udise2=%s,
+                        block3=%s, cluster3=%s, school3=%s, udise3=%s,
+                        block4=%s, cluster4=%s, school4=%s, udise4=%s,
+                        block5=%s, cluster5=%s, school5=%s, udise5=%s,
+                        block6=%s, cluster6=%s, school6=%s, udise6=%s,
+                        block7=%s, cluster7=%s, school7=%s, udise7=%s,
+                        block8=%s, cluster8=%s, school8=%s, udise8=%s,
+                        block9=%s, cluster9=%s, school9=%s, udise9=%s,
+                        block10=%s, cluster10=%s, school10=%s, udise10=%s
+                    WHERE teacher_id = %s
+                """
+                params = (
+                    teacher_name, father_name, mother_name,
+                    date_of_birth, gender, social_category,
+                    mobile_number, email_id, aadhaar, pan,
+                    marital_status, blood_group, religion, nationality,
+                    specially_abled, joining_date, joining_type,
+                    designation, working_status, district, block, school,
+                    subject,
+                    *prefs,
+                    teacher_id
+                )
+                cur.execute(update_query, params)
+                flash("Teacher profile updated successfully!", "success")
+            else:
+                insert_query = """
+                    INSERT INTO teacher_profile (
+                        teacher_id, teacher_name, father_name, mother_name,
+                        date_of_birth, gender, social_category,
+                        mobile_number, email_id, aadhaar, pan,
+                        marital_status, blood_group, religion, nationality,
+                        specially_abled, joining_date, joining_type,
+                        designation, working_status, district, block, school,
+                        subject,
+                        block1, cluster1, school1, udise1,
+                        block2, cluster2, school2, udise2,
+                        block3, cluster3, school3, udise3,
+                        block4, cluster4, school4, udise4,
+                        block5, cluster5, school5, udise5,
+                        block6, cluster6, school6, udise6,
+                        block7, cluster7, school7, udise7,
+                        block8, cluster8, school8, udise8,
+                        block9, cluster9, school9, udise9,
+                        block10, cluster10, school10, udise10
+                    ) VALUES (
+                        %s, %s, %s, %s,
+                        %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s,
+                        %s, %s, %s, %s, %s,
+                        %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s,
+                        %s, %s, %s, %s
+                    )
+                """
+                params = (
+                    teacher_id, teacher_name, father_name, mother_name,
+                    date_of_birth, gender, social_category,
+                    mobile_number, email_id, aadhaar, pan,
+                    marital_status, blood_group, religion, nationality,
+                    specially_abled, joining_date, joining_type,
+                    designation, working_status, district, block, school,
+                    subject,
+                    *prefs
+                )
+                cur.execute(insert_query, params)
+                flash("Teacher profile created successfully!", "success")
+
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            flash("Database error: " + str(e), "danger")
+        finally:
+            cur.close()
+            conn.close()
+
+        if action == "save_next":
+            return redirect(url_for("vacancy_entry"))
+        return redirect(url_for("employee_entry"))
+
+    cur.close()
+    conn.close()
+    return render_template("employee_entry.html", data=teacher_data, available_blocks=available_blocks)
+
+# ------------------------
+# Allot nearest school route (AJAX)
+# ------------------------
+@app.route('/allot_teacher', methods=['POST'])
+def allot_teacher():
+    teacher_id = request.form.get('teacher_id')
+    if not teacher_id:
+        return jsonify({"error": "teacher_id required"}), 400
+
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        # Get teacher profile
+        cur.execute("SELECT * FROM teacher_profile WHERE teacher_id = %s", (teacher_id,))
+        teacher = cur.fetchone()
+        if not teacher:
+            return jsonify({"error": "Teacher not found"}), 404
+
+        subject = (teacher.get('subject') or '').upper().strip()
+        # gather preferences (udise1..udise10)
+        prefs_udise = []
+        for i in range(1, 11):
+            key = f'udise{i}'
+            val = teacher.get(key)
+            if val:
+                prefs_udise.append(val)
+
+        if not prefs_udise:
+            return jsonify({"error": "No preferences (UDISEs) found for this teacher."}), 400
+
+        # Determine teacher location (try current school -> udise -> lat/lon). Fallback: first preference's lat/lon
+        origin_lat = None
+        origin_lon = None
+        # Try teacher current school name -> find udise -> lat/lon
+        current_school_name = teacher.get('school')
+        if current_school_name:
+            cur.execute("SELECT udise, school_lat, school_long FROM primary1_5 WHERE school_name = %s", (current_school_name,))
+            row = cur.fetchone()
+            if row and row.get('school_lat') and row.get('school_long'):
+                try:
+                    origin_lat = float(row.get('school_lat'))
+                    origin_lon = float(row.get('school_long'))
+                except Exception:
+                    origin_lat = origin_lon = None
+
+        # If still None, try teacher table may have a working udise column; try udise1 or udise (if exists)
+        if origin_lat is None or origin_lon is None:
+            # try udise1 in teacher profile
+            candidate_udise = None
+            for i in range(1, 11):
+                u = teacher.get(f'udise{i}')
+                if u:
+                    candidate_udise = u
+                    break
+            if candidate_udise:
+                cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE udise = %s", (candidate_udise,))
+                row = cur.fetchone()
+                if row and row.get('school_lat') and row.get('school_long'):
+                    try:
+                        origin_lat = float(row.get('school_lat'))
+                        origin_lon = float(row.get('school_long'))
+                    except Exception:
+                        origin_lat = origin_lon = None
+
+        if origin_lat is None or origin_lon is None:
+            return jsonify({"error": "Unable to determine origin location for teacher (no lat/lon)."}), 400
+
+        # We'll iterate through the preferences, gather candidates that have vacancy for the teacher's subject,
+        # compute distance and pick the nearest.
+        nearest = None
+        nearest_dist = float('inf')
+
+        for ud in prefs_udise:
+            # fetch candidate school's lat/lon and vacancy columns
+            cur.execute("""
+                SELECT udise, school_name, school_lat, school_long, vac_sub1, vac_sub2, vac_sub3, vac_sub4, vac_sub5
+                FROM primary1_5
+                WHERE udise = %s
+            """, (ud,))
+            srow = cur.fetchone()
+            if not srow:
+                continue
+
+            # determine vacancy column for this subject
+            vac_col = SUBJECT_VAC_COL_MAP.get(subject)
+            vacancy_count = None
+            if vac_col:
+                vacancy_count = srow.get(vac_col)
+            else:
+                # fallback: scan vac_sub1..vac_sub5 for any positive vacancy
+                for c in ('vac_sub1', 'vac_sub2', 'vac_sub3', 'vac_sub4', 'vac_sub5'):
+                    if srow.get(c) and isinstance(srow.get(c), (int, float)) and srow.get(c) > 0:
+                        vacancy_count = srow.get(c)
+                        vac_col = c
+                        break
+
+            # if no vacancy, skip
+            if vacancy_count is None or vacancy_count <= 0:
+                continue
+
+            # compute distance
+            try:
+                s_lat = float(srow.get('school_lat'))
+                s_lon = float(srow.get('school_long'))
+            except Exception:
+                continue
+
+            dist = haversine_km(origin_lat, origin_lon, s_lat, s_lon)
+            # pick nearest among qualifying candidates
+            if dist < nearest_dist:
+                nearest_dist = dist
+                nearest = {
+                    "udise": srow.get('udise'),
+                    "school_name": srow.get('school_name'),
+                    "vac_col": vac_col,
+                    "vacancy_count": vacancy_count,
+                    "lat": s_lat,
+                    "lon": s_lon,
+                    "distance_km": dist
+                }
+
+        if not nearest:
+            return jsonify({"error": "No preferred school has vacancy for this subject."}), 400
+
+        # Allot: update teacher_profile with allotted school & udise, decrement vacancy
+        try:
+            # update teacher_profile - fields used: allotted_school, allotted_udise
+            # Ensure your teacher_profile table has these columns; if not, create them.
+            cur.execute("""
+                UPDATE teacher_profile
+                SET allotted_school = %s, allotted_udise = %s
+                WHERE teacher_id = %s
+            """, (nearest['school_name'], nearest['udise'], teacher_id))
+
+            # decrement vacancy in primary1_5 for the chosen vac_col by 1 (safeguard non-negative)
+            vac_col = nearest['vac_col']
+            if vac_col:
+                # Use a safe update: set to GREATEST(vac_col - 1, 0)
+                update_sql = f"UPDATE primary1_5 SET {vac_col} = GREATEST(COALESCE({vac_col},0) - 1, 0) WHERE udise = %s"
+                cur.execute(update_sql, (nearest['udise'],))
+
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            return jsonify({"error": "Database error while allotting: " + str(e)}), 500
+
+        # return success
+        return jsonify({
+            "school_name": nearest['school_name'],
+            "udise": nearest['udise'],
+            "distance_km": round(nearest['distance_km'], 3)
+        })
+
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cur.close()
+        conn.close()
+
+# ------------------------
+# Vacancy Entry (unchanged)
+# ------------------------
+@app.route("/vacancy_entry")
+def vacancy_entry():
+    return render_template("vacancy_entry.html")
+
+@app.route("/get_school/<udise>")
+def get_school(udise):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("""
+            SELECT block, cluster, school_name, udise, school_lat, school_long,
+                   vac_sub1, vac_sub2, vac_sub3, vac_sub4, vac_sub5
+            FROM primary1_5
+            WHERE udise = %s
+        """, (udise,))
+        row = cur.fetchone()
+        if row:
+            data = {
+                "block": row[0],
+                "cluster": row[1],
+                "school_name": row[2],
+                "udise": row[3],
+                "school_lat": row[4],
+                "school_long": row[5],
+                "vac_sub1": row[6],
+                "vac_sub2": row[7],
+                "vac_sub3": row[8],
+                "vac_sub4": row[9],
+                "vac_sub5": row[10],
+            }
+            return jsonify(data)
+        else:
+            return jsonify({"error": "School not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cur.close()
+        conn.close()
+
+@app.route("/vacancy_entry", methods=["POST"])
+def vacancy_entry_post():
+    if request.method == "POST":
+        udise = request.form.get("udise")
+        vac_sub1 = request.form.get("vac_sub1")
+        vac_sub2 = request.form.get("vac_sub2")
+        vac_sub3 = request.form.get("vac_sub3")
+        vac_sub4 = request.form.get("vac_sub4")
+        vac_sub5 = request.form.get("vac_sub5")
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE primary1_5
+                SET vac_sub1=%s, vac_sub2=%s, vac_sub3=%s, vac_sub4=%s, vac_sub5=%s
+                WHERE udise=%s
+            """, (vac_sub1, vac_sub2, vac_sub3, vac_sub4, vac_sub5, udise))
+            conn.commit()
+            flash("Vacancy updated successfully!", "success")
+        except Exception as e:
+            conn.rollback()
+            flash("Error updating vacancy: " + str(e), "danger")
+        finally:
+            cur.close()
+            conn.close()
+        return redirect(url_for("vacancy_entry"))
+    return render_template("vacancy_entry.html")
+
+if __name__ == "__main__":
+    app.run(debug=True)
