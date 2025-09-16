@@ -6,6 +6,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
+
 app = Flask(__name__)
 app.secret_key = 'your_secret_key'
 
@@ -366,7 +367,9 @@ def employee_entry():
                         %s, %s, %s, %s,
                         %s, %s, %s, %s,
                         %s, %s, %s, %s,
+                        %s, %s, %s, %s,
                         %s, %s, %s, %s
+
                     )
                 """
                 params = (
@@ -557,6 +560,103 @@ def allot_teacher():
         cur.close()
         conn.close()
 
+# ------------------------
+# Bulk Allotment
+# ------------------------
+@app.route("/bulk_allotment")
+def bulk_allotment_page():
+    return render_template("bulk_allotment.html")
+
+@app.route("/allot_all_teachers", methods=["POST"])
+def allot_all_teachers():
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    result_summary = []
+
+    try:
+        # fetch all teachers without allotted_udise
+        cur.execute("SELECT teacher_id FROM teacher_profile WHERE allotted_udise IS NULL OR allotted_udise=''")
+        teachers = cur.fetchall()
+
+        for t in teachers:
+            teacher_id = t['teacher_id']
+            # simulate single allotment logic
+            resp = None
+            try:
+                # Reuse your existing allot_teacher logic but for each teacher
+                # Here we just call the function inline
+                # Get teacher profile
+                cur.execute("SELECT * FROM teacher_profile WHERE teacher_id=%s", (teacher_id,))
+                teacher = cur.fetchone()
+                if not teacher:
+                    result_summary.append({"teacher_id": teacher_id, "status": "Teacher not found"})
+                    continue
+
+                subject = (teacher.get('subject') or '').upper().strip()
+                prefs_udise = [teacher.get(f'udise{i}') for i in range(1, 11) if teacher.get(f'udise{i}')]
+                if not prefs_udise:
+                    result_summary.append({"teacher_id": teacher_id, "status": "No preferences"})
+                    continue
+
+                # origin lat/lon
+                origin_lat = origin_lon = None
+                current_school_name = teacher.get('school')
+                if current_school_name:
+                    cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE school_name=%s", (current_school_name,))
+                    row = cur.fetchone()
+                    if row:
+                        origin_lat = float(row.get('school_lat') or 0)
+                        origin_lon = float(row.get('school_long') or 0)
+                if origin_lat is None or origin_lon is None:
+                    for u in prefs_udise:
+                        cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE udise=%s", (u,))
+                        row = cur.fetchone()
+                        if row:
+                            origin_lat = float(row.get('school_lat') or 0)
+                            origin_lon = float(row.get('school_long') or 0)
+                            break
+                if origin_lat is None or origin_lon is None:
+                    result_summary.append({"teacher_id": teacher_id, "status": "No location data"})
+                    continue
+
+                # nearest school calculation
+                nearest = None
+                nearest_dist = float('inf')
+                for ud in prefs_udise:
+                    cur.execute("SELECT * FROM primary1_5 WHERE udise=%s", (ud,))
+                    srow = cur.fetchone()
+                    if not srow:
+                        continue
+                    vac_col = SUBJECT_VAC_COL_MAP.get(subject)
+                    vacancy_count = srow.get(vac_col) if vac_col else None
+                    if vacancy_count is None or vacancy_count <= 0:
+                        continue
+                    dist = haversine_km(origin_lat, origin_lon, float(srow['school_lat']), float(srow['school_long']))
+                    if dist < nearest_dist:
+                        nearest = srow
+                        nearest_dist = dist
+
+                if nearest:
+                    # allot
+                    cur.execute("UPDATE teacher_profile SET allotted_udise=%s WHERE teacher_id=%s", (nearest['udise'], teacher_id))
+                    # decrease vacancy
+                    vac_col = SUBJECT_VAC_COL_MAP.get(subject)
+                    if vac_col:
+                        cur.execute(f"UPDATE primary1_5 SET {vac_col}={vac_col}-1 WHERE udise=%s", (nearest['udise'],))
+                    conn.commit()
+                    result_summary.append({"teacher_id": teacher_id, "status": f"Allotted to {nearest['udise']}"})
+                else:
+                    result_summary.append({"teacher_id": teacher_id, "status": "No vacancy found"})
+
+            except Exception as e:
+                conn.rollback()
+                result_summary.append({"teacher_id": teacher_id, "status": f"Error: {str(e)}"})
+
+    finally:
+        cur.close()
+        conn.close()
+
+    return jsonify({"summary": result_summary})
 # ------------------------
 # Vacancy Entry (unchanged)
 # ------------------------
