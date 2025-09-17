@@ -1,4 +1,4 @@
-from waitress import serve
+from waitress import serve # pyright: ignore[reportMissingModuleSource]
 from app import app  # import your Flask app
 
 if __name__ == "__main__":

@@ -1,10 +1,22 @@
+from binascii import a2b_base64
+from io import BytesIO
 import re
 import math
 from datetime import datetime
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from socket import AI_V4MAPPED
+from tkinter import Canvas
+from flask import Flask, render_template, request, redirect, send_file, url_for, session, flash, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 import psycopg2
 from psycopg2.extras import RealDictCursor
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A4
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A2
+from reportlab.pdfgen import canvas
+
 
 
 app = Flask(__name__)
@@ -94,7 +106,7 @@ def login():
             if user[1].lower() == "nodal":
                 return redirect(url_for('nodal_dashboard'))
             elif user[1].lower() == "operator":
-                return redirect(url_for('operator_dashboard'))
+                return redirect(url_for('employee_entry'))
             else:
                 flash("Invalid user type", "danger")
         else:
@@ -113,7 +125,7 @@ def operator_dashboard():
     if 'user_id' not in session or session.get('user_type', '').lower() != 'operator':
         flash("Unauthorized! Please login as Operator", "danger")
         return redirect(url_for('login'))
-    return render_template('index.html', user_type="Operator")
+    return render_template('employee_entry.html', user_type="Operator")
 
 @app.route('/logout')
 def logout():
@@ -572,91 +584,190 @@ def allot_all_teachers():
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=RealDictCursor)
     result_summary = []
+    pref_count = {i: 0 for i in range(1, 11)}  # track preference fulfillment
 
     try:
-        # fetch all teachers without allotted_udise
-        cur.execute("SELECT teacher_id FROM teacher_profile WHERE allotted_udise IS NULL OR allotted_udise=''")
+        # Fetch teachers who are not yet allotted
+        cur.execute("""
+            SELECT teacher_id, subject, school,
+                   udise1, udise2, udise3, udise4, udise5,
+                   udise6, udise7, udise8, udise9, udise10
+            FROM teacher_profile
+            WHERE allotted_udise IS NULL OR allotted_udise=''
+        """)
         teachers = cur.fetchall()
 
         for t in teachers:
             teacher_id = t['teacher_id']
-            # simulate single allotment logic
-            resp = None
-            try:
-                # Reuse your existing allot_teacher logic but for each teacher
-                # Here we just call the function inline
-                # Get teacher profile
-                cur.execute("SELECT * FROM teacher_profile WHERE teacher_id=%s", (teacher_id,))
-                teacher = cur.fetchone()
-                if not teacher:
-                    result_summary.append({"teacher_id": teacher_id, "status": "Teacher not found"})
-                    continue
+            subject = (t.get('subject') or '').upper().strip()
+            prefs = [t.get(f'udise{i}') for i in range(1, 11) if t.get(f'udise{i}')]
+            if not prefs:
+                result_summary.append({
+                    "teacher_id": teacher_id,
+                    "status": "No preferences",
+                    "assigned_block": None,
+                    "assigned_school": None,
+                    "fulfilled_pref": None
+                })
+                continue
 
-                subject = (teacher.get('subject') or '').upper().strip()
-                prefs_udise = [teacher.get(f'udise{i}') for i in range(1, 11) if teacher.get(f'udise{i}')]
-                if not prefs_udise:
-                    result_summary.append({"teacher_id": teacher_id, "status": "No preferences"})
-                    continue
-
-                # origin lat/lon
-                origin_lat = origin_lon = None
-                current_school_name = teacher.get('school')
-                if current_school_name:
-                    cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE school_name=%s", (current_school_name,))
+            # Determine origin lat/lon
+            origin_lat = origin_lon = None
+            if t.get('school'):
+                cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE school_name=%s", (t['school'],))
+                row = cur.fetchone()
+                if row:
+                    origin_lat = float(row.get('school_lat') or 0)
+                    origin_lon = float(row.get('school_long') or 0)
+            if origin_lat is None or origin_lon is None:
+                for u in prefs:
+                    cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE udise=%s", (u,))
                     row = cur.fetchone()
                     if row:
                         origin_lat = float(row.get('school_lat') or 0)
                         origin_lon = float(row.get('school_long') or 0)
-                if origin_lat is None or origin_lon is None:
-                    for u in prefs_udise:
-                        cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE udise=%s", (u,))
-                        row = cur.fetchone()
-                        if row:
-                            origin_lat = float(row.get('school_lat') or 0)
-                            origin_lon = float(row.get('school_long') or 0)
-                            break
-                if origin_lat is None or origin_lon is None:
-                    result_summary.append({"teacher_id": teacher_id, "status": "No location data"})
+                        break
+            if origin_lat is None or origin_lon is None:
+                result_summary.append({
+                    "teacher_id": teacher_id,
+                    "status": "No location data",
+                    "assigned_block": None,
+                    "assigned_school": None,
+                    "fulfilled_pref": None
+                })
+                continue
+
+            # Find nearest school with vacancy
+            nearest = None
+            nearest_dist = float('inf')
+            fulfilled_pref = None
+            vac_col = SUBJECT_VAC_COL_MAP.get(subject)
+            for idx, ud in enumerate(prefs, start=1):
+                cur.execute("SELECT * FROM primary1_5 WHERE udise=%s", (ud,))
+                srow = cur.fetchone()
+                if not srow:
                     continue
+                vacancy = srow.get(vac_col) if vac_col else None
+                if not vacancy or vacancy <= 0:
+                    continue
+                dist = haversine_km(origin_lat, origin_lon, float(srow['school_lat']), float(srow['school_long']))
+                if dist < nearest_dist:
+                    nearest = srow
+                    nearest_dist = dist
+                    fulfilled_pref = idx
 
-                # nearest school calculation
-                nearest = None
-                nearest_dist = float('inf')
-                for ud in prefs_udise:
-                    cur.execute("SELECT * FROM primary1_5 WHERE udise=%s", (ud,))
-                    srow = cur.fetchone()
-                    if not srow:
-                        continue
-                    vac_col = SUBJECT_VAC_COL_MAP.get(subject)
-                    vacancy_count = srow.get(vac_col) if vac_col else None
-                    if vacancy_count is None or vacancy_count <= 0:
-                        continue
-                    dist = haversine_km(origin_lat, origin_lon, float(srow['school_lat']), float(srow['school_long']))
-                    if dist < nearest_dist:
-                        nearest = srow
-                        nearest_dist = dist
+            if nearest:
+                # Handle missing values safely
+                assigned_block = nearest.get('block') or nearest.get('cluster') or 'N/A'
+                status = "Allotted"  # Always set when successfully allotted
+                fulfilled_pref_safe = fulfilled_pref or 0  # Default 0 if not set
 
-                if nearest:
-                    # allot
-                    cur.execute("UPDATE teacher_profile SET allotted_udise=%s WHERE teacher_id=%s", (nearest['udise'], teacher_id))
-                    # decrease vacancy
-                    vac_col = SUBJECT_VAC_COL_MAP.get(subject)
-                    if vac_col:
-                        cur.execute(f"UPDATE primary1_5 SET {vac_col}={vac_col}-1 WHERE udise=%s", (nearest['udise'],))
-                    conn.commit()
-                    result_summary.append({"teacher_id": teacher_id, "status": f"Allotted to {nearest['udise']}"})
-                else:
-                    result_summary.append({"teacher_id": teacher_id, "status": "No vacancy found"})
+                # Update teacher_profile with safe values
+                cur.execute("""
+                UPDATE teacher_profile 
+                SET allotted_school=%s, allotted_udise=%s, assigned_block=%s,
+                status=%s, fulfilled_pref=%s
+                WHERE teacher_id=%s
+                """, (
+                nearest['school_name'], nearest['udise'], assigned_block,
+                status, fulfilled_pref_safe, teacher_id
+    ))
 
-            except Exception as e:
-                conn.rollback()
-                result_summary.append({"teacher_id": teacher_id, "status": f"Error: {str(e)}"})
+
+                # Decrease vacancy
+                if vac_col:
+                    cur.execute(f"""
+                        UPDATE primary1_5
+                        SET {vac_col} = GREATEST(COALESCE({vac_col},0)-1, 0)
+                        WHERE udise=%s
+                    """, (nearest['udise'],))
+
+                conn.commit()
+
+                result_summary.append({
+                    "teacher_id": teacher_id,
+                    "status": "Allotted",
+                    "assigned_block": nearest.get('block'),
+                    "assigned_school": nearest.get('school_name'),
+                    "fulfilled_pref": fulfilled_pref
+                })
+                if fulfilled_pref:
+                    pref_count[fulfilled_pref] += 1
+            else:
+                result_summary.append({
+                    "teacher_id": teacher_id,
+                    "status": "No vacancy found",
+                    "assigned_block": None,
+                    "assigned_school": None,
+                    "fulfilled_pref": None
+                })
 
     finally:
         cur.close()
         conn.close()
 
-    return jsonify({"summary": result_summary})
+    # Calculate preference fulfillment percentages
+    total = sum(pref_count.values()) or 1
+    pref_percentages = [{"pref": k, "percentage": round(v * 100 / total, 2)} for k, v in pref_count.items() if v > 0]
+
+    return jsonify({"summary": result_summary, "pref_percentages": pref_percentages})
+
+
+@app.route("/download_bulk_report")
+def download_bulk_report():
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    
+    # Fetch all allotted teachers including status and assigned info
+    cur.execute("""
+        SELECT teacher_id, allotted_school, allotted_udise, assigned_block, status, fulfilled_pref
+        FROM teacher_profile
+        WHERE allotted_udise IS NOT NULL AND allotted_udise<>'' 
+        ORDER BY teacher_id
+    """)
+    data = cur.fetchall()
+    cur.close()
+    conn.close()
+
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4)
+    width, height = A4
+    pdf.setFont("Helvetica-Bold", 14)
+    pdf.drawString(50, height - 50, "Bulk Teacher Allotment Report")
+
+    # Table headers
+    pdf.setFont("Helvetica-Bold", 12)
+    y = height - 80
+    headers = ["Teacher ID", "Status", "Assigned Block", "Assigned School", "Fulfilled Pref"]
+    x_positions = [50, 150, 250, 350, 500]
+    for x, header in zip(x_positions, headers):
+        pdf.drawString(x, y, header)
+
+    # Table content
+    pdf.setFont("Helvetica", 12)
+    y -= 20
+    for r in data:
+        pdf.drawString(x_positions[0], y, str(r['teacher_id']))
+        pdf.drawString(x_positions[1], y, str(r.get('status','-')))
+        pdf.drawString(x_positions[2], y, str(r.get('assigned_block','-')))
+        pdf.drawString(x_positions[3], y, str(r.get('allotted_school','-')))
+        pdf.drawString(x_positions[4], y, str(r.get('fulfilled_pref','-')))
+        y -= 20
+        if y < 50:  # New page if needed
+            pdf.showPage()
+            y = height - 50
+            pdf.setFont("Helvetica", 12)
+
+    pdf.save()
+    buffer.seek(0)
+
+    return send_file(
+        buffer,
+        as_attachment=True,
+        download_name="bulk_allotment_report.pdf",
+        mimetype="application/pdf"
+    )
+
 # ------------------------
 # Vacancy Entry (unchanged)
 # ------------------------
@@ -730,3 +841,4 @@ def vacancy_entry_post():
 
 if __name__ == "__main__":
     app.run(debug=True)
+    

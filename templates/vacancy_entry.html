@@ -2,128 +2,107 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Vacancy Update Form</title>
+  <title>Vacancy Entry</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f9fafb; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    h2 { color: #004085; }
+    table th, table td { text-align: center; vertical-align: middle; }
+    .btn { min-width: 120px; margin-right: 10px; }
+    @media (max-width: 768px) { .btn { width: 100%; margin-bottom: 10px; } }
+  </style>
+</head>
+<body class="container mt-4">
+  <h2 class="mb-4">Update School Vacancies</h2>
+
+  <form id="vacancyForm" method="POST" action="/vacancy_entry">
+    <div class="mb-3">
+      <label for="udise" class="form-label">UDISE Code</label>
+      <input type="text" class="form-control" id="udise" name="udise" placeholder="Enter UDISE Code" required>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label">Vacancy for Subjects</label>
+      <div class="row g-2">
+        <div class="col">
+          <input type="number" class="form-control" id="vac_sub1" name="vac_sub1" placeholder="GENERAL" min="0">
+        </div>
+        <div class="col">
+          <input type="number" class="form-control" id="vac_sub2" name="vac_sub2" placeholder="URDU" min="0">
+        </div>
+        <div class="col">
+          <input type="number" class="form-control" id="vac_sub3" name="vac_sub3" placeholder="BANGLA" min="0">
+        </div>
+        <div class="col">
+          <input type="number" class="form-control" id="vac_sub4" name="vac_sub4" placeholder="SUB4" min="0">
+        </div>
+        <div class="col">
+          <input type="number" class="form-control" id="vac_sub5" name="vac_sub5" placeholder="SUB5" min="0">
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Update Vacancy</button>
+  </form>
+
+  <div class="mt-4">
+    <h4>School Details</h4>
+    <table class="table table-bordered table-striped">
+      <thead>
+        <tr>
+          <th>Block</th>
+          <th>Cluster</th>
+          <th>School Name</th>
+          <th>UDISE</th>
+          <th>GENERAL</th>
+          <th>URDU</th>
+          <th>BANGLA</th>
+          <th>SUB4</th>
+          <th>SUB5</th>
+        </tr>
+      </thead>
+      <tbody id="schoolDetailsTable"></tbody>
+    </table>
+  </div>
+
   <script>
-    // 🔹 Fetch School Data by UDISE
-    async function fetchSchoolData() {
-      const udise = document.getElementById("udise").value;
-      if (!udise) {
-        alert("Please enter UDISE Code");
-        return;
-      }
+    const udiseInput = document.getElementById("udise");
+    const schoolTable = document.getElementById("schoolDetailsTable");
+
+    udiseInput.addEventListener("blur", async () => {
+      const udise = udiseInput.value.trim();
+      if (!udise) return;
 
       try {
-        const response = await fetch(`/get_school/${udise}`);
-        const data = await response.json();
+        const res = await fetch(`/get_school/${udise}`);
+        if (!res.ok) throw new Error("School not found");
+        const data = await res.json();
 
-        if (data.error) {
-          alert(data.error);
-          clearForm();
-        } else {
-          document.getElementById("block").value = data.block;
-          document.getElementById("cluster").value = data.cluster;
-          document.getElementById("school_name").value = data.school_name;
-          document.getElementById("udise_display").value = data.udise;   // visible
-          document.getElementById("udise_hidden").value = data.udise;    // hidden for submission
-          document.getElementById("school_lat").value = data.school_lat;
-          document.getElementById("school_long").value = data.school_long;
-          document.getElementById("vac_sub1").value = data.vac_sub1;
-          document.getElementById("vac_sub2").value = data.vac_sub2;
-          document.getElementById("vac_sub3").value = data.vac_sub3;
-          document.getElementById("vac_sub4").value = data.vac_sub4;
-          document.getElementById("vac_sub5").value = data.vac_sub5;
-        }
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        alert("Something went wrong while fetching school data.");
+        schoolTable.innerHTML = `
+          <tr>
+            <td>${data.block}</td>
+            <td>${data.cluster}</td>
+            <td>${data.school_name}</td>
+            <td>${data.udise}</td>
+            <td>${data.vac_sub1 || 0}</td>
+            <td>${data.vac_sub2 || 0}</td>
+            <td>${data.vac_sub3 || 0}</td>
+            <td>${data.vac_sub4 || 0}</td>
+            <td>${data.vac_sub5 || 0}</td>
+          </tr>
+        `;
+
+        // populate input fields with current vacancies
+        document.getElementById("vac_sub1").value = data.vac_sub1 || 0;
+        document.getElementById("vac_sub2").value = data.vac_sub2 || 0;
+        document.getElementById("vac_sub3").value = data.vac_sub3 || 0;
+        document.getElementById("vac_sub4").value = data.vac_sub4 || 0;
+        document.getElementById("vac_sub5").value = data.vac_sub5 || 0;
+      } catch (err) {
+        alert(err.message);
+        schoolTable.innerHTML = "";
       }
-    }
-
-    // 🔹 Clear form if no school found
-    function clearForm() {
-      const fields = ["block","cluster","school_name","udise_display","school_lat","school_long",
-                      "vac_sub1","vac_sub2","vac_sub3","vac_sub4","vac_sub5"];
-      fields.forEach(id => document.getElementById(id).value = "");
-      document.getElementById("udise_hidden").value = "";
-    }
+    });
   </script>
-</head>
-<body class="bg-light">
-  <div class="container mt-4">
-    <div class="card shadow p-4 rounded-3">
-      <h3 class="mb-3 text-center">Vacancy Update Form</h3>
-
-      <!-- UDISE Search -->
-      <div class="mb-3 d-flex">
-        <input type="text" id="udise" class="form-control me-2" placeholder="Enter UDISE Code">
-        <button type="button" class="btn btn-primary" onclick="fetchSchoolData()">Search</button>
-      </div>
-
-      <!-- Vacancy Update Form -->
-      <form method="POST" action="/update_vacancy">
-        <!-- Hidden field for UDISE (real submission) -->
-        <input type="hidden" id="udise_hidden" name="udise">
-
-        <div class="row g-3">
-          <div class="col-md-6">
-            <label class="form-label">Block</label>
-            <input type="text" id="block" name="block" class="form-control" readonly>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Cluster</label>
-            <input type="text" id="cluster" name="cluster" class="form-control" readonly>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">School Name</label>
-            <input type="text" id="school_name" name="school_name" class="form-control" readonly>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">UDISE</label>
-            <input type="text" id="udise_display" class="form-control" readonly>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Latitude</label>
-            <input type="text" id="school_lat" name="school_lat" class="form-control" readonly>
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Longitude</label>
-            <input type="text" id="school_long" name="school_long" class="form-control" readonly>
-          </div>
-        </div>
-
-        <hr>
-
-        <!-- Vacancy Subjects -->
-        <h5 class="mb-3">Vacancies (Subjects)</h5>
-        <div class="row g-3">
-          <div class="col-md-4">
-            <label class="form-label">Vac Sub1</label>
-            <input type="number" id="vac_sub1" name="vac_sub1" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Vac Sub2</label>
-            <input type="number" id="vac_sub2" name="vac_sub2" class="form-control">
-          </div>
-          <div class="col-md-4">
-            <label class="form-label">Vac Sub3</label>
-            <input type="number" id="vac_sub3" name="vac_sub3" class="form-control">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Vac Sub4</label>
-            <input type="number" id="vac_sub4" name="vac_sub4" class="form-control">
-          </div>
-          <div class="col-md-6">
-            <label class="form-label">Vac Sub5</label>
-            <input type="number" id="vac_sub5" name="vac_sub5" class="form-control">
-          </div>
-        </div>
-
-        <div class="mt-4 text-center">
-          <button type="submit" class="btn btn-success px-4">Update Vacancy</button>
-        </div>
-      </form>
-    </div>
-  </div>
 </body>
 </html>
