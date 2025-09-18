@@ -189,6 +189,7 @@ def get_udise_for_school(school_name):
         cur.close()
         conn.close()
 
+
 # ------------------------
 # Employee Entry
 # ------------------------
@@ -655,43 +656,48 @@ def allot_all_teachers():
                     nearest = srow
                     nearest_dist = dist
                     fulfilled_pref = idx
-
             if nearest:
-                # Handle missing values safely
-                assigned_block = nearest.get('block') or nearest.get('cluster') or 'N/A'
-                status = "Allotted"  # Always set when successfully allotted
-                fulfilled_pref_safe = fulfilled_pref or 0  # Default 0 if not set
+                assigned_block = nearest.get('block') or nearest.get('cluster') or "Unknown"
+                status = "Allotted"
+                fulfilled_pref_safe = fulfilled_pref or 0
+                distance_km = nearest_dist if nearest_dist != float('inf') else 0.0
 
-                # Update teacher_profile with safe values
+                # Update teacher_profile with safe defaults
                 cur.execute("""
                 UPDATE teacher_profile 
-                SET allotted_school=%s, allotted_udise=%s, assigned_block=%s,
-                status=%s, fulfilled_pref=%s
+                SET allotted_school=%s,
+                allotted_udise=%s,
+                assigned_block=%s,
+                status=%s,
+                fulfilled_pref=%s,
+                allotted_distance_km=%s
                 WHERE teacher_id=%s
                 """, (
                 nearest['school_name'], nearest['udise'], assigned_block,
-                status, fulfilled_pref_safe, teacher_id
+                status, fulfilled_pref_safe, round(distance_km, 3),
+                teacher_id
     ))
 
 
+
                 # Decrease vacancy
-                if vac_col:
+            if vac_col:
                     cur.execute(f"""
                         UPDATE primary1_5
                         SET {vac_col} = GREATEST(COALESCE({vac_col},0)-1, 0)
                         WHERE udise=%s
                     """, (nearest['udise'],))
 
-                conn.commit()
+                    conn.commit()
 
-                result_summary.append({
+                    result_summary.append({
                     "teacher_id": teacher_id,
                     "status": "Allotted",
                     "assigned_block": nearest.get('block'),
                     "assigned_school": nearest.get('school_name'),
                     "fulfilled_pref": fulfilled_pref
                 })
-                if fulfilled_pref:
+            if fulfilled_pref:
                     pref_count[fulfilled_pref] += 1
             else:
                 result_summary.append({
@@ -809,6 +815,7 @@ def get_school(udise):
     finally:
         cur.close()
         conn.close()
+
 
 @app.route("/vacancy_entry", methods=["POST"])
 def vacancy_entry_post():
