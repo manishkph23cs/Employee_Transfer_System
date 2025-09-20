@@ -3,21 +3,12 @@ from io import BytesIO
 import re
 import math
 from datetime import datetime
-from socket import AI_V4MAPPED
-from tkinter import Canvas
 from flask import Flask, render_template, request, redirect, send_file, url_for, session, flash, jsonify
 from werkzeug.security import generate_password_hash, check_password_hash
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
-from reportlab.pdfgen import canvas
-from reportlab.lib.pagesizes import A4
-from reportlab.pdfgen import canvas
-from reportlab.lib.pagesizes import A2
-from reportlab.pdfgen import canvas
-
-
 
 app = Flask(__name__)
 app.secret_key = 'your_secret_key'
@@ -188,7 +179,6 @@ def get_udise_for_school(school_name):
     finally:
         cur.close()
         conn.close()
-
 
 # ------------------------
 # Employee Entry
@@ -461,7 +451,6 @@ def allot_teacher():
 
         # If still None, try teacher table may have a working udise column; try udise1 or udise (if exists)
         if origin_lat is None or origin_lon is None:
-            # try udise1 in teacher profile
             candidate_udise = None
             for i in range(1, 11):
                 u = teacher.get(f'udise{i}')
@@ -541,7 +530,6 @@ def allot_teacher():
         # Allot: update teacher_profile with allotted school & udise, decrement vacancy
         try:
             # update teacher_profile - fields used: allotted_school, allotted_udise
-            # Ensure your teacher_profile table has these columns; if not, create them.
             cur.execute("""
                 UPDATE teacher_profile
                 SET allotted_school = %s, allotted_udise = %s
@@ -549,9 +537,8 @@ def allot_teacher():
             """, (nearest['school_name'], nearest['udise'], teacher_id))
 
             # decrement vacancy in primary1_5 for the chosen vac_col by 1 (safeguard non-negative)
-            vac_col = nearest['vac_col']
-            if vac_col:
-                # Use a safe update: set to GREATEST(vac_col - 1, 0)
+            vac_col = nearest.get('vac_col')
+            if vac_col and nearest.get('udise'):
                 update_sql = f"UPDATE primary1_5 SET {vac_col} = GREATEST(COALESCE({vac_col},0) - 1, 0) WHERE udise = %s"
                 cur.execute(update_sql, (nearest['udise'],))
 
@@ -585,6 +572,7 @@ def allot_all_teachers():
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=RealDictCursor)
     result_summary = []
+    # Use keys 1..10 for pref_count (store as ints)
     pref_count = {i: 0 for i in range(1, 11)}  # track preference fulfillment
 
     try:
@@ -617,17 +605,25 @@ def allot_all_teachers():
             if t.get('school'):
                 cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE school_name=%s", (t['school'],))
                 row = cur.fetchone()
-                if row:
-                    origin_lat = float(row.get('school_lat') or 0)
-                    origin_lon = float(row.get('school_long') or 0)
+                if row and row.get('school_lat') and row.get('school_long'):
+                    try:
+                        origin_lat = float(row.get('school_lat'))
+                        origin_lon = float(row.get('school_long'))
+                    except Exception:
+                        origin_lat = origin_lon = None
+
             if origin_lat is None or origin_lon is None:
                 for u in prefs:
                     cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE udise=%s", (u,))
                     row = cur.fetchone()
-                    if row:
-                        origin_lat = float(row.get('school_lat') or 0)
-                        origin_lon = float(row.get('school_long') or 0)
-                        break
+                    if row and row.get('school_lat') and row.get('school_long'):
+                        try:
+                            origin_lat = float(row.get('school_lat'))
+                            origin_lon = float(row.get('school_long'))
+                            break
+                        except Exception:
+                            origin_lat = origin_lon = None
+
             if origin_lat is None or origin_lon is None:
                 result_summary.append({
                     "teacher_id": teacher_id,
@@ -642,64 +638,119 @@ def allot_all_teachers():
             nearest = None
             nearest_dist = float('inf')
             fulfilled_pref = None
-            vac_col = SUBJECT_VAC_COL_MAP.get(subject)
+            vac_col_for_subject = SUBJECT_VAC_COL_MAP.get(subject)
+
             for idx, ud in enumerate(prefs, start=1):
                 cur.execute("SELECT * FROM primary1_5 WHERE udise=%s", (ud,))
                 srow = cur.fetchone()
                 if not srow:
                     continue
-                vacancy = srow.get(vac_col) if vac_col else None
-                if not vacancy or vacancy <= 0:
+
+                # Find vacancy column and count for this subject in this school
+                vac_col = vac_col_for_subject
+                vacancy = None
+                if vac_col:
+                    vacancy = srow.get(vac_col)
+                else:
+                    # fallback: find any vac_sub* with positive vacancy
+                    for c in ('vac_sub1', 'vac_sub2', 'vac_sub3', 'vac_sub4', 'vac_sub5'):
+                        val = srow.get(c)
+                        if val and isinstance(val, (int, float)) and val > 0:
+                            vacancy = val
+                            vac_col = c
+                            break
+
+                if vacancy is None or vacancy <= 0:
                     continue
-                dist = haversine_km(origin_lat, origin_lon, float(srow['school_lat']), float(srow['school_long']))
+
+                # compute distance (guarding conversion)
+                try:
+                    s_lat = float(srow['school_lat'])
+                    s_lon = float(srow['school_long'])
+                except Exception:
+                    continue
+
+                dist = haversine_km(origin_lat, origin_lon, s_lat, s_lon)
                 if dist < nearest_dist:
-                    nearest = srow
                     nearest_dist = dist
+                    nearest = {
+                        "udise": srow.get('udise'),
+                        "school_name": srow.get('school_name'),
+                        "vac_col": vac_col,
+                        "vacancy_count": vacancy,
+                        "block": srow.get('block'),
+                        "cluster": srow.get('cluster'),
+                        "school_lat": s_lat,
+                        "school_long": s_lon,
+                        "distance_km": dist
+                    }
                     fulfilled_pref = idx
+
+            # If we found a nearest matching school, allot and decrement vacancy safely.
             if nearest:
+                # prepare assigned values
                 assigned_block = nearest.get('block') or nearest.get('cluster') or "Unknown"
                 status = "Allotted"
                 fulfilled_pref_safe = fulfilled_pref or 0
-                distance_km = nearest_dist if nearest_dist != float('inf') else 0.0
+                distance_km = nearest.get('distance_km', 0.0)
 
-                # Update teacher_profile with safe defaults
-                cur.execute("""
-                UPDATE teacher_profile 
-                SET allotted_school=%s,
-                allotted_udise=%s,
-                assigned_block=%s,
-                status=%s,
-                fulfilled_pref=%s,
-                allotted_distance_km=%s
-                WHERE teacher_id=%s
-                """, (
-                nearest['school_name'], nearest['udise'], assigned_block,
-                status, fulfilled_pref_safe, round(distance_km, 3),
-                teacher_id
-    ))
+                try:
+                    # Update teacher_profile with allotment info
+                    cur.execute("""
+                        UPDATE teacher_profile 
+                        SET allotted_school=%s,
+                            allotted_udise=%s,
+                            assigned_block=%s,
+                            status=%s,
+                            fulfilled_pref=%s,
+                            allotted_distance_km=%s
+                        WHERE teacher_id=%s
+                    """, (
+                        nearest.get('school_name'),
+                        nearest.get('udise'),
+                        assigned_block,
+                        status,
+                        fulfilled_pref_safe,
+                        round(distance_km, 3),
+                        teacher_id
+                    ))
 
+                    # Decrease vacancy only if vac_col present in nearest
+                    vac_col = nearest.get('vac_col')
+                    if vac_col and nearest.get('udise'):
+                        cur.execute(f"""
+                            UPDATE primary1_5
+                            SET {vac_col} = GREATEST(COALESCE({vac_col},0)-1, 0)
+                            WHERE udise=%s
+                        """, (nearest['udise'],))
 
-
-                # Decrease vacancy
-            if vac_col:
-                    cur.execute(f"""
-                        UPDATE primary1_5
-                        SET {vac_col} = GREATEST(COALESCE({vac_col},0)-1, 0)
-                        WHERE udise=%s
-                    """, (nearest['udise'],))
-
+                    # Commit per-teacher change (keeps DB consistent even if another teacher later errors)
                     conn.commit()
 
+                    # Append result summary and increment pref_count if applicable
                     result_summary.append({
-                    "teacher_id": teacher_id,
-                    "status": "Allotted",
-                    "assigned_block": nearest.get('block'),
-                    "assigned_school": nearest.get('school_name'),
-                    "fulfilled_pref": fulfilled_pref
-                })
-            if fulfilled_pref:
-                    pref_count[fulfilled_pref] += 1
+                        "teacher_id": teacher_id,
+                        "status": "Allotted",
+                        "assigned_block": assigned_block,
+                        "assigned_school": nearest.get('school_name'),
+                        "fulfilled_pref": fulfilled_pref_safe
+                    })
+                    if fulfilled_pref_safe and fulfilled_pref_safe in pref_count:
+                        pref_count[fulfilled_pref_safe] += 1
+
+                except Exception as e:
+                    conn.rollback()
+                    # Log and append an error entry for this teacher but continue with others
+                    print(f"Error allotting teacher {teacher_id}: {e}")
+                    result_summary.append({
+                        "teacher_id": teacher_id,
+                        "status": "Error during allotment",
+                        "assigned_block": None,
+                        "assigned_school": None,
+                        "fulfilled_pref": None
+                    })
             else:
+                # No school with vacancy among preferences
                 result_summary.append({
                     "teacher_id": teacher_id,
                     "status": "No vacancy found",
@@ -717,7 +768,6 @@ def allot_all_teachers():
     pref_percentages = [{"pref": k, "percentage": round(v * 100 / total, 2)} for k, v in pref_count.items() if v > 0]
 
     return jsonify({"summary": result_summary, "pref_percentages": pref_percentages})
-
 
 @app.route("/download_bulk_report")
 def download_bulk_report():
@@ -816,7 +866,6 @@ def get_school(udise):
         cur.close()
         conn.close()
 
-
 @app.route("/vacancy_entry", methods=["POST"])
 def vacancy_entry_post():
     if request.method == "POST":
@@ -848,4 +897,3 @@ def vacancy_entry_post():
 
 if __name__ == "__main__":
     app.run(debug=True)
-    
