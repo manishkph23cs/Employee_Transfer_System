@@ -144,7 +144,23 @@ def get_clusters_for_block(block_name):
     finally:
         cur.close()
         conn.close()
+@app.route('/get_school_by_udise', methods=['POST'])
+def get_school_by_udise():
+    udise = request.form.get('udise')
+    school_name = None
 
+    if udise:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        # Adjust the table name and column names according to your database
+        cur.execute("SELECT school_name FROM primary1_5 WHERE udise = %s", (udise,))
+        result = cur.fetchone()
+        if result:
+            school_name = result[0]
+        cur.close()
+        conn.close()
+    
+    return jsonify({'school_name': school_name})
 @app.route('/get_schools_for_block_cluster/<block_name>/<cluster_name>')
 def get_schools_for_block_cluster(block_name, cluster_name):
     conn = get_db_connection()

@@ -21,326 +21,276 @@
   </style>
 </head>
 <body>
-  <div class="container mt-4">
-    <h2 class="mb-4">Teacher Basic Information (शिक्षक का मूल विवरण)</h2>
+<div class="container mt-4">
+  <h2 class="mb-4">Teacher Basic Information (?????? ?? ??? ?????)</h2>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' }}" role="alert">
-            {{ message }}
-          </div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'danger' else 'success' }}" role="alert">
+          {{ message }}
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
 
-    <form method="POST" action="{{ url_for('employee_entry') }}">
-      <!-- Teacher ID Search -->
-      <div class="row mb-3 align-items-end">
-        <div class="col-md-4">
-          <label>Teacher ID (शिक्षक आईडी)</label>
-          <input type="text" class="form-control" name="teacher_id" value="{{ data.teacher_id if data else '' }}" placeholder="Enter Teacher ID to Search" />
-        </div>
-        <div class="col-md-2">
-          <button type="submit" name="action" value="search_teacher" class="btn btn-info w-100">Search</button>
-        </div>
+  <form method="POST" action="{{ url_for('employee_entry') }}">
+    <!-- Teacher ID Search -->
+    <div class="row mb-3 align-items-end">
+      <div class="col-md-4">
+        <label>Teacher ID (?????? ????)</label>
+        <input type="text" class="form-control" name="teacher_id" value="{{ data.teacher_id if data else '' }}" placeholder="Enter Teacher ID to Search" />
       </div>
-
-      <!-- Basic Details -->
-      <div class="row mb-3">
-        <div class="col-md-4"><label>Teacher Name</label>
-          <input type="text" class="form-control" name="teacher_name" value="{{ data.teacher_name if data else '' }}" />
-        </div>
-        <div class="col-md-4"><label>Father's Name</label>
-          <input type="text" class="form-control" name="father_name" value="{{ data.father_name if data else '' }}" />
-        </div>
-        <div class="col-md-4"><label>Mother's Name</label>
-          <input type="text" class="form-control" name="mother_name" value="{{ data.mother_name if data else '' }}" />
-        </div>
+      <div class="col-md-2">
+        <button type="submit" name="action" value="search_teacher" class="btn btn-info w-100">Search</button>
       </div>
+    </div>
 
-      <!-- Date/Gender/Category/Mobile -->
-      <div class="row mb-3">
-        <div class="col-md-3"><label>Date of Birth</label><input type="date" class="form-control" name="date_of_birth" value="{{ data.date_of_birth if data else '' }}" /></div>
-        <div class="col-md-3"><label>Gender</label>
-          <select class="form-select" name="gender">
-            <option value="Male" {% if data and data.gender == 'Male' %}selected{% endif %}>Male</option>
-            <option value="Female" {% if data and data.gender == 'Female' %}selected{% endif %}>Female</option>
-            <option value="Other" {% if data and data.gender == 'Other' %}selected{% endif %}>Other</option>
-          </select>
-        </div>
-        <div class="col-md-3"><label>Category</label>
-          <select class="form-select" name="social_category">
-            <option value="General" {% if data and data.social_category == 'General' %}selected{% endif %}>General</option>
-            <option value="OBC" {% if data and data.social_category == 'OBC' %}selected{% endif %}>OBC</option>
-            <option value="SC" {% if data and data.social_category == 'SC' %}selected{% endif %}>SC</option>
-            <option value="ST" {% if data and data.social_category == 'ST' %}selected{% endif %}>ST</option>
-          </select>
-        </div>
-        <div class="col-md-3"><label>Mobile Number</label><input type="tel" class="form-control" name="mobile_number" value="{{ data.mobile_number if data else '' }}" /></div>
+    <!-- Basic Details -->
+    <div class="row mb-3">
+      <div class="col-md-4"><label>Teacher Name</label>
+        <input type="text" class="form-control" name="teacher_name" value="{{ data.teacher_name if data else '' }}" />
       </div>
-
-      <!-- Email/Aadhaar/PAN -->
-      <div class="row mb-3">
-        <div class="col-md-4"><label>Email ID</label><input type="email" class="form-control" name="email_id" value="{{ data.email_id if data else '' }}" /></div>
-        <div class="col-md-4"><label>Aadhaar Number</label><input type="text" class="form-control" name="aadhaar" value="{{ data.aadhaar if data else '' }}" /></div>
-        <div class="col-md-4"><label>PAN Number</label><input type="text" class="form-control" name="pan" value="{{ data.pan if data else '' }}" /></div>
+      <div class="col-md-4"><label>Father's Name</label>
+        <input type="text" class="form-control" name="father_name" value="{{ data.father_name if data else '' }}" />
       </div>
-
-      <!-- Marital/Blood/Religion/Nationality -->
-      <div class="row mb-3">
-        <div class="col-md-3"><label>Marital Status</label>
-          <select class="form-select" name="marital_status">
-            <option value="Single" {% if data and data.marital_status == 'Single' %}selected{% endif %}>Single</option>
-            <option value="Married" {% if data and data.marital_status == 'Married' %}selected{% endif %}>Married</option>
-            <option value="Widowed" {% if data and data.marital_status == 'Widowed' %}selected{% endif %}>Widowed</option>
-          </select>
-        </div>
-        <div class="col-md-3"><label>Blood Group</label><input type="text" class="form-control" name="blood_group" value="{{ data.blood_group if data else '' }}" /></div>
-        <div class="col-md-3"><label>Religion</label><input type="text" class="form-control" name="religion" value="{{ data.religion if data else '' }}" /></div>
-        <div class="col-md-3"><label>Nationality</label><input type="text" class="form-control" name="nationality" value="{{ data.nationality if data else '' }}" /></div>
+      <div class="col-md-4"><label>Mother's Name</label>
+        <input type="text" class="form-control" name="mother_name" value="{{ data.mother_name if data else '' }}" />
       </div>
+    </div>
 
-      <!-- Disability & Subject -->
-      <div class="row mb-3">
-        <div class="col-md-6"><label>Disability Status</label>
-          <select class="form-select" name="specially_abled">
-            <option value="false" {% if data and not data.specially_abled %}selected{% endif %}>None</option>
-            <option value="true" {% if data and data.specially_abled %}selected{% endif %}>Yes</option>
-          </select>
-        </div>
-        <div class="col-md-6"><label>Subject</label>
-          <select class="form-select" name="subject">
-            <option value="GENERAL" {% if data and data.subject == 'GENERAL' %}selected{% endif %}>GENERAL</option>
-            <option value="URDU" {% if data and data.subject == 'URDU' %}selected{% endif %}>URDU</option>
-            <option value="BANGLA" {% if data and data.subject == 'BANGLA' %}selected{% endif %}>BANGLA</option>
-          </select>
-        </div>
+    <!-- Date/Gender/Category/Mobile -->
+    <div class="row mb-3">
+      <div class="col-md-3"><label>Date of Birth</label><input type="date" class="form-control" name="date_of_birth" value="{{ data.date_of_birth if data else '' }}" /></div>
+      <div class="col-md-3"><label>Gender</label>
+        <select class="form-select" name="gender">
+          <option value="Male" {% if data and data.gender == 'Male' %}selected{% endif %}>Male</option>
+          <option value="Female" {% if data and data.gender == 'Female' %}selected{% endif %}>Female</option>
+          <option value="Other" {% if data and data.gender == 'Other' %}selected{% endif %}>Other</option>
+        </select>
       </div>
-
-      <!-- Current Service Details -->
-      <h4 class="mt-4">Current Service Details</h4>
-      <div class="row mb-3">
-        <div class="col-md-3"><label>Joining Date</label><input type="date" class="form-control" name="joining_date" value="{{ data.joining_date if data else '' }}" /></div>
-        <div class="col-md-3"><label>Joining Type</label><input type="text" class="form-control" name="joining_type" value="{{ data.joining_type if data else '' }}" /></div>
-        <div class="col-md-3"><label>Designation</label><input type="text" class="form-control" name="designation" value="{{ data.designation if data else '' }}" /></div>
-        <div class="col-md-3"><label>Current Working Status</label><input type="text" class="form-control" name="working_status" value="{{ data.working_status if data else '' }}" /></div>
+      <div class="col-md-3"><label>Category</label>
+        <select class="form-select" name="social_category">
+          <option value="General" {% if data and data.social_category == 'General' %}selected{% endif %}>General</option>
+          <option value="OBC" {% if data and data.social_category == 'OBC' %}selected{% endif %}>OBC</option>
+          <option value="SC" {% if data and data.social_category == 'SC' %}selected{% endif %}>SC</option>
+          <option value="ST" {% if data and data.social_category == 'ST' %}selected{% endif %}>ST</option>
+        </select>
       </div>
+      <div class="col-md-3"><label>Mobile Number</label><input type="tel" class="form-control" name="mobile_number" value="{{ data.mobile_number if data else '' }}" /></div>
+    </div>
 
-      <div class="row mb-3">
-        <div class="col-md-4"><label>Current Working District</label><input type="text" class="form-control" name="district" value="{{ data.district if data else '' }}" /></div>
-        <div class="col-md-4"><label>Current Working Block</label>
-          <select class="form-select" name="block">
+    <!-- Email/Aadhaar/PAN -->
+    <div class="row mb-3">
+      <div class="col-md-4"><label>Email ID</label><input type="email" class="form-control" name="email_id" value="{{ data.email_id if data else '' }}" /></div>
+      <div class="col-md-4"><label>Aadhaar Number</label><input type="text" class="form-control" name="aadhaar" value="{{ data.aadhaar if data else '' }}" /></div>
+      <div class="col-md-4"><label>PAN Number</label><input type="text" class="form-control" name="pan" value="{{ data.pan if data else '' }}" /></div>
+    </div>
+
+    <!-- Marital/Blood/Religion/Nationality -->
+    <div class="row mb-3">
+      <div class="col-md-3"><label>Marital Status</label>
+        <select class="form-select" name="marital_status">
+          <option value="Single" {% if data and data.marital_status == 'Single' %}selected{% endif %}>Single</option>
+          <option value="Married" {% if data and data.marital_status == 'Married' %}selected{% endif %}>Married</option>
+          <option value="Widowed" {% if data and data.marital_status == 'Widowed' %}selected{% endif %}>Widowed</option>
+        </select>
+      </div>
+      <div class="col-md-3"><label>Blood Group</label><input type="text" class="form-control" name="blood_group" value="{{ data.blood_group if data else '' }}" /></div>
+      <div class="col-md-3"><label>Religion</label><input type="text" class="form-control" name="religion" value="{{ data.religion if data else '' }}" /></div>
+      <div class="col-md-3"><label>Nationality</label><input type="text" class="form-control" name="nationality" value="{{ data.nationality if data else '' }}" /></div>
+    </div>
+
+    <!-- Disability & Subject -->
+    <div class="row mb-3">
+      <div class="col-md-6"><label>Disability Status</label>
+        <select class="form-select" name="specially_abled">
+          <option value="false" {% if data and not data.specially_abled %}selected{% endif %}>None</option>
+          <option value="true" {% if data and data.specially_abled %}selected{% endif %}>Yes</option>
+        </select>
+      </div>
+      <div class="col-md-6"><label>Subject</label>
+        <select class="form-select" name="subject">
+          <option value="GENERAL" {% if data and data.subject == 'GENERAL' %}selected{% endif %}>GENERAL</option>
+          <option value="URDU" {% if data and data.subject == 'URDU' %}selected{% endif %}>URDU</option>
+          <option value="BANGLA" {% if data and data.subject == 'BANGLA' %}selected{% endif %}>BANGLA</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Current Service Details -->
+    <h4 class="mt-4">Current Service Details</h4>
+    <div class="row mb-3">
+      <div class="col-md-3"><label>Joining Date</label><input type="date" class="form-control" name="joining_date" value="{{ data.joining_date if data else '' }}" /></div>
+      <div class="col-md-3"><label>Joining Type</label><input type="text" class="form-control" name="joining_type" value="{{ data.joining_type if data else '' }}" /></div>
+      <div class="col-md-3"><label>Designation</label><input type="text" class="form-control" name="designation" value="{{ data.designation if data else '' }}" /></div>
+      <div class="col-md-3"><label>Current Working Status</label><input type="text" class="form-control" name="working_status" value="{{ data.working_status if data else '' }}" /></div>
+    </div>
+
+    <div class="row mb-3">
+      <div class="col-md-4"><label>Current Working District</label><input type="text" class="form-control" name="district" value="{{ data.district if data else '' }}" /></div>
+      <div class="col-md-4"><label>Current Working Block</label>
+        <select class="form-select" name="block">
+          <option value="">-- Select Block --</option>
+          {% for b in available_blocks %}
+            <option value="{{ b }}" {% if data and data.block == b %}selected{% endif %}>{{ b }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label>Current Working UDISE</label>
+        <input type="text" class="form-control" name="current_working_udise" id="current_working_udise" 
+               value="{{ data.current_working_udise if data else '' }}" 
+               placeholder="Enter UDISE to fetch School Name" />
+      </div>
+      <div class="col-md-4 mt-3">
+        <label>School Name</label>
+        <input type="text" class="form-control" name="school" id="school" value="{{ data.school if data else '' }}" />
+      </div>
+    </div>
+
+    <!-- Preference Blocks -->
+    <h4 class="mt-4">Preference Blocks</h4>
+    <div class="row mb-3">
+      {% for i in range(1, 11) %}
+        <div class="col-md-3"><label>Block {{ i }}</label>
+          <select class="form-select block-select" name="block{{ i }}" id="block{{ i }}" data-index="{{ i }}">
             <option value="">-- Select Block --</option>
             {% for b in available_blocks %}
-              <option value="{{ b }}" {% if data and data.block == b %}selected{% endif %}>{{ b }}</option>
+              <option value="{{ b }}" {% if data and data["block" ~ i] == b %}selected{% endif %}>{{ b }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-4"><label>School Name</label><input type="text" class="form-control" name="school" value="{{ data.school if data else '' }}" /></div>
-      </div>
-
-      <!-- Preferences -->
-      <h4 class="mt-4">Preference Blocks</h4>
-      <div class="row mb-3">
-        {% for i in range(1, 11) %}
-          <div class="col-md-3"><label>Block {{ i }}</label>
-            <select class="form-select block-select" name="block{{ i }}" id="block{{ i }}" data-index="{{ i }}">
-              <option value="">-- Select Block --</option>
-              {% for b in available_blocks %}
-                <option value="{{ b }}" {% if data and data["block" ~ i] == b %}selected{% endif %}>{{ b }}</option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="col-md-3"><label>Cluster {{ i }}</label>
-            <select class="form-select cluster-select" name="cluster{{ i }}" id="cluster{{ i }}" data-index="{{ i }}" data-selected="{{ data["cluster" ~ i] if data else '' }}">
-              <option value="">-- Select Cluster --</option>
-            </select>
-          </div>
-
-          <div class="col-md-3"><label>School {{ i }}</label>
-            <select class="form-select school-select" name="school{{ i }}" id="school{{ i }}" data-index="{{ i }}" data-selected="{{ data["school" ~ i] if data else '' }}">
-              <option value="">-- Select School --</option>
-            </select>
-          </div>
-
-          <div class="col-md-3"><label>UDISE {{ i }}</label>
-            <input type="text" class="form-control" name="udise{{ i }}" id="udise{{ i }}" readonly value="{{ data["udise" ~ i] if data else '' }}" />
-          </div>
-        {% endfor %}
-      </div>
-
-      <!-- Save & Allot Buttons -->
-      <div class="d-flex justify-content-end gap-2 mt-4">
-        <button type="submit" name="action" value="save" class="btn btn-primary">Save</button>
-        <button type="submit" name="action" value="save_next" class="btn btn-success">Save & Next</button>
-        <button type="button" id="allotBtn" class="btn btn-warning">Allot Nearest School</button>
-      </div>
-
-      <!-- Allot result display -->
-      <div id="allotResult" class="mt-3"></div>
-
-      <!-- Saved Preferences Table -->
-      <div class="mt-5">
-        {% if data %}
-          <h4>Saved Preferences</h4>
-          <div class="table-responsive">
-            <table class="table table-bordered table-striped">
-              <thead class="table-dark">
-                <tr>
-                  <th>Preference</th>
-                  <th>Block</th>
-                  <th>Cluster</th>
-                  <th>School</th>
-                  <th>UDISE</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for i in range(1, 11) %}
-                  <tr>
-                    <td>{{ i }}</td>
-                    <td>{{ data["block" ~ i] if data["block" ~ i] else '-' }}</td>
-                    <td>{{ data["cluster" ~ i] if data["cluster" ~ i] else '-' }}</td>
-                    <td>{{ data["school" ~ i] if data["school" ~ i] else '-' }}</td>
-                    <td>{{ data["udise" ~ i] if data["udise" ~ i] else '-' }}</td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% endif %}
-      </div>
-<!-- Preview Modal -->
-<div class="modal fade" id="previewModal" tabindex="-1" aria-labelledby="previewModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-lg">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="previewModalLabel">Preview Teacher Details</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body" id="previewContent">
-        <!-- Preview content dynamically inserted here -->
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-      </div>
+        <div class="col-md-3"><label>Cluster {{ i }}</label>
+          <select class="form-select cluster-select" name="cluster{{ i }}" id="cluster{{ i }}" data-index="{{ i }}" data-selected="{{ data["cluster" ~ i] if data else '' }}">
+            <option value="">-- Select Cluster --</option>
+          </select>
+        </div>
+        <div class="col-md-3"><label>School {{ i }}</label>
+          <select class="form-select school-select" name="school{{ i }}" id="school{{ i }}" data-index="{{ i }}" data-selected="{{ data["school" ~ i] if data else '' }}">
+            <option value="">-- Select School --</option>
+          </select>
+        </div>
+        <div class="col-md-3"><label>UDISE {{ i }}</label>
+          <input type="text" class="form-control" name="udise{{ i }}" id="udise{{ i }}" readonly value="{{ data["udise" ~ i] if data else '' }}" />
+        </div>
+      {% endfor %}
     </div>
-  </div>
+
+    <!-- Buttons -->
+    <div class="d-flex justify-content-end gap-2 mt-4">
+      <button type="submit" name="action" value="save" class="btn btn-primary">Save</button>
+      <button type="submit" name="action" value="save_next" class="btn btn-success">Save & Next</button>
+      <button type="button" id="allotBtn" class="btn btn-warning">Allot Nearest School</button>
+    </div>
+
+    <div id="allotResult" class="mt-3"></div>
+
+    <!-- Saved Preferences Table -->
+    <div class="mt-5">
+      {% if data %}
+        <h4>Saved Preferences</h4>
+        <div class="table-responsive">
+          <table class="table table-bordered table-striped">
+            <thead class="table-dark">
+              <tr>
+                <th>Preference</th>
+                <th>Block</th>
+                <th>Cluster</th>
+                <th>School</th>
+                <th>UDISE</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for i in range(1, 11) %}
+                <tr>
+                  <td>{{ i }}</td>
+                  <td>{{ data["block" ~ i] if data["block" ~ i] else '-' }}</td>
+                  <td>{{ data["cluster" ~ i] if data["cluster" ~ i] else '-' }}</td>
+                  <td>{{ data["school" ~ i] if data["school" ~ i] else '-' }}</td>
+                  <td>{{ data["udise" ~ i] if data["udise" ~ i] else '-' }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </div>
+
+  </form>
 </div>
 
-    </form>
-  </div>
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function(){
 
-  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-  <script>
-    $(document).ready(function(){
-      function fetchClusters(blockName, idx) {
-        if (!blockName) {
-          $('#cluster' + idx).empty().append('<option value="">-- Select Cluster --</option>');
-          $('#school' + idx).empty().append('<option value="">-- Select School --</option>');
-          $('#udise' + idx).val('');
-          return;
-        }
-        var url = "{{ url_for('get_clusters_for_block', block_name='__block__') }}";
-        url = url.replace("__block__", encodeURIComponent(blockName));
-        $.getJSON(url, function(clusterList){
-          var prevSel = $('#cluster' + idx).data('selected');
-          var $clusterSel = $('#cluster' + idx);
-          $clusterSel.empty().append('<option value="">-- Select Cluster --</option>');
-          clusterList.forEach(function(cl){
-            var sel = (cl == prevSel) ? " selected" : "";
-            $clusterSel.append('<option value="' + cl + '"' + sel + '>' + cl + '</option>');
-          });
-        });
-      }
+  // Fetch School Name from Current UDISE
+  $("#current_working_udise").change(function(){
+    const udise = $(this).val();
+    if(!udise){ $("#school").val(''); return; }
+    $.post("{{ url_for('get_school_by_udise') }}", { udise: udise }, function(data){
+      if(data.school_name){ $("#school").val(data.school_name); }
+      else { $("#school").val(''); alert("No school found for this UDISE"); }
+    }, "json");
+  });
 
-      function fetchSchools(blockName, clusterName, idx) {
-        if (!blockName || !clusterName) {
-          $('#school' + idx).empty().append('<option value="">-- Select School --</option>');
-          $('#udise' + idx).val('');
-          return;
-        }
-        var url = "{{ url_for('get_schools_for_block_cluster', block_name='__block__', cluster_name='__cluster__') }}";
-        url = url.replace("__block__", encodeURIComponent(blockName))
-                 .replace("__cluster__", encodeURIComponent(clusterName));
-        $.getJSON(url, function(schoolList){
-          var prevSel = $('#school' + idx).data('selected');
-          var $schoolSel = $('#school' + idx);
-          $schoolSel.empty().append('<option value="">-- Select School --</option>');
-          schoolList.forEach(function(sc){
-            var sel = (sc == prevSel) ? " selected" : "";
-            $schoolSel.append('<option value="' + sc + '"' + sel + '>' + sc + '</option>');
-          });
-        });
-      }
-
-      for(let i=1; i<=10; i++){
-        let blockSel = $('#block'+i);
-        let clusterSel = $('#cluster'+i);
-        let schoolSel = $('#school'+i);
-
-        if(blockSel.val()){ fetchClusters(blockSel.val(), i); }
-
-        blockSel.change(function(){
-          fetchClusters($(this).val(), i);
-          schoolSel.empty().append('<option value="">-- Select School --</option>');
-          $('#udise' + i).val('');
-        });
-
-        clusterSel.change(function(){
-          fetchSchools(blockSel.val(), $(this).val(), i);
-          $('#udise' + i).val('');
-        });
-
-        schoolSel.change(function() {
-          let schoolName = $(this).val();
-          if (schoolName) {
-            var url = "{{ url_for('get_udise_for_school', school_name='__school__') }}";
-            url = url.replace("__school__", encodeURIComponent(schoolName));
-            $.getJSON(url, function(data){
-              $('#udise' + i).val(data.udise || '');
-            });
-          } else { $('#udise' + i).val(''); }
-        });
-      }
-
-
-
-      // Allot Nearest School AJAX call
-      $('#allotBtn').click(function(){
-        var teacherId = $('input[name="teacher_id"]').val();
-        if(!teacherId){
-          alert("Please enter Teacher ID and save teacher record first.");
-          return;
-        }
-        $('#allotResult').html('');
-        $('#allotBtn').prop('disabled', true).text('Processing...');
-        $.ajax({
-          url: "{{ url_for('allot_teacher') }}",
-          type: "POST",
-          data: { teacher_id: teacherId },
-          success: function(resp){
-            if(resp && resp.school_name){
-              $('#allotResult').html('<div class="alert alert-success">Allotted: ' + resp.school_name + ' (UDISE: ' + resp.udise + ') — ' + (resp.distance_km ? resp.distance_km + ' km' : '') + '</div>');
-            } else if(resp && resp.error){
-              $('#allotResult').html('<div class="alert alert-danger">' + resp.error + '</div>');
-            } else {
-              $('#allotResult').html('<div class="alert alert-success">Allotted successfully.</div>');
-            }
-          },
-          error: function(xhr){
-            var msg = "Error while allotting.";
-            if(xhr && xhr.responseJSON && xhr.responseJSON.error) msg = xhr.responseJSON.error;
-            $('#allotResult').html('<div class="alert alert-danger">'+ msg +'</div>');
-          },
-          complete: function(){
-            $('#allotBtn').prop('disabled', false).text('Allot Nearest School');
-          }
-        });
-      });
-
+  function fetchClusters(blockName, idx){
+    if(!blockName){
+      $("#cluster"+idx).html('<option value="">-- Select Cluster --</option>');
+      $("#school"+idx).html('<option value="">-- Select School --</option>');
+      $("#udise"+idx).val('');
+      return;
+    }
+    var url = "{{ url_for('get_clusters_for_block', block_name='__block__') }}".replace('__block__', encodeURIComponent(blockName));
+    $.getJSON(url, function(clusters){
+      var sel = $("#cluster"+idx).data('selected') || '';
+      var opts = '<option value="">-- Select Cluster --</option>';
+      clusters.forEach(c => opts += `<option value="${c}" ${c==sel?'selected':''}>${c}</option>`);
+      $("#cluster"+idx).html(opts);
     });
-  </script>
+  }
+
+  function fetchSchools(blockName, clusterName, idx){
+    if(!blockName || !clusterName){ $("#school"+idx).html('<option value="">-- Select School --</option>'); $("#udise"+idx).val(''); return; }
+    var url = "{{ url_for('get_schools_for_block_cluster', block_name='__block__', cluster_name='__cluster__') }}"
+                .replace('__block__', encodeURIComponent(blockName))
+                .replace('__cluster__', encodeURIComponent(clusterName));
+    $.getJSON(url, function(schools){
+      var sel = $("#school"+idx).data('selected') || '';
+      var opts = '<option value="">-- Select School --</option>';
+      schools.forEach(s => opts += `<option value="${s}" ${s==sel?'selected':''}>${s}</option>`);
+      $("#school"+idx).html(opts);
+    });
+  }
+
+  for(let i=1;i<=10;i++){
+    let b=$("#block"+i), c=$("#cluster"+i), s=$("#school"+i);
+    if(b.val()) fetchClusters(b.val(), i);
+
+    b.change(function(){ fetchClusters($(this).val(), i); s.html('<option value="">-- Select School --</option>'); $("#udise"+i).val(''); });
+    c.change(function(){ fetchSchools(b.val(), $(this).val(), i); $("#udise"+i).val(''); });
+    s.change(function(){
+      let schoolName = $(this).val();
+      if(!schoolName){ $("#udise"+i).val(''); return; }
+      var url="{{ url_for('get_udise_for_school', school_name='__school__') }}".replace('__school__', encodeURIComponent(schoolName));
+      $.getJSON(url, function(data){ $("#udise"+i).val(data.udise || ''); });
+    });
+  }
+
+  // Allot Nearest School
+  $("#allotBtn").click(function(){
+    let teacherId=$('input[name="teacher_id"]').val();
+    if(!teacherId){ alert("Please enter Teacher ID and save teacher record first."); return; }
+    $("#allotResult").html(''); $("#allotBtn").prop('disabled',true).text('Processing...');
+    $.post("{{ url_for('allot_teacher') }}",{teacher_id:teacherId}, function(resp){
+      if(resp && resp.school_name){
+        $("#allotResult").html(`<div class="alert alert-success">Allotted: ${resp.school_name} (UDISE: ${resp.udise}) — ${resp.distance_km?resp.distance_km+' km':''}</div>`);
+      } else if(resp && resp.error){ $("#allotResult").html(`<div class="alert alert-danger">${resp.error}</div>`); }
+      else{ $("#allotResult").html('<div class="alert alert-success">Allotted successfully.</div>'); }
+    },"json").always(()=>$("#allotBtn").prop('disabled',false).text('Allot Nearest School'));
+  });
+
+});
+</script>
 </body>
 </html>
