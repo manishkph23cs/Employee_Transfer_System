@@ -22,7 +22,7 @@
 </head>
 <body>
 <div class="container mt-4">
-  <h2 class="mb-4">Teacher Basic Information (?????? ?? ??? ?????)</h2>
+  <h2 class="mb-4">Teacher Basic Information </h2>
 
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
@@ -38,7 +38,7 @@
     <!-- Teacher ID Search -->
     <div class="row mb-3 align-items-end">
       <div class="col-md-4">
-        <label>Teacher ID (?????? ????)</label>
+        <label>Teacher ID </label>
         <input type="text" class="form-control" name="teacher_id" value="{{ data.teacher_id if data else '' }}" placeholder="Enter Teacher ID to Search" />
       </div>
       <div class="col-md-2">
