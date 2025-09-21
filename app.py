@@ -428,6 +428,8 @@ def employee_entry():
     cur.close()
     conn.close()
     return render_template("employee_entry.html", data=teacher_data, available_blocks=available_blocks)
+# ------------------------
+
 @app.route("/clear_allotments", methods=["POST"])
 def clear_allotments():
     conn = get_db_connection()
@@ -984,6 +986,67 @@ def vacancy_entry_post():
             conn.close()
         return redirect(url_for("vacancy_entry"))
     return render_template("vacancy_entry.html")
+# Route to display and update vacancy for uprprimary6_8
+@app.route("/vacancy_entry6_8", methods=["GET", "POST"])
+def vacancy_entry6_8():
+    if request.method == "POST":
+        udise = request.form.get("udise")
+        hindi = int(request.form.get("hindi") or 0)
+        sanskrit = int(request.form.get("sanskrit") or 0)
+        urdu = int(request.form.get("urdu") or 0)
+        bangla = int(request.form.get("bangla") or 0)
+        english = int(request.form.get("english") or 0)
+        math = int(request.form.get("math") or 0)
+        science = int(request.form.get("science") or 0)
+        social_science = int(request.form.get("social_science") or 0)
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE uprprimary6_8
+                SET hindi = %s,
+                    sanskrit = %s,
+                    urdu = %s,
+                    bangla = %s,
+                    english = %s,
+                    math = %s,
+                    science = %s,
+                    social_science = %s
+                WHERE udise = %s
+            """, (hindi, sanskrit, urdu, bangla, english, math, science, social_science, udise))
+            
+            conn.commit()
+            flash("Vacancy updated successfully!", "success")
+        except Exception as e:
+            conn.rollback()
+            flash(f"Error: {e}", "danger")
+        finally:
+            cur.close()
+            conn.close()
+
+        return redirect("/vacancy_entry6_8")
+
+    return render_template("vacancy_entry6_8.html")
+
+# Route to fetch school details by UDISE code for uprprimary6_8
+@app.route("/get_school6_8/<udise>")
+def get_school6_8(udise):
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        cur.execute("SELECT * FROM uprprimary6_8 WHERE udise = %s", (udise,))
+        school = cur.fetchone()
+        if school:
+            return jsonify(school)
+        else:
+            return jsonify({"error": "School not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cur.close()
+        conn.close()
+
 
 if __name__ == "__main__":
     app.run(debug=True)
