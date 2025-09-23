@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Bulk Teacher Allotment 6_8</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background-color: #f9fafb; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    h2, h4 { color: #004085; }
+    table th, table td { text-align: center; vertical-align: middle; }
+    .btn { min-width: 160px; margin-right: 10px; }
+    .fulfilled-pref { font-weight: bold; color: white; background-color: #198754; border-radius: 5px; padding: 2px 6px; }
+    @media (max-width: 768px) { .btn { width: 100%; margin-bottom: 10px; } }
+  </style>
+</head>
+<body class="container mt-4">
+  <h2 class="mb-3">Bulk Teacher Allotment 6–8</h2>
+
+  <div class="mb-3">
+    <button id="bulkBtn" class="btn btn-warning">Run Bulk Allotment</button>
+    <button id="clearAllotmentBtn" class="btn btn-danger">Clear Allotment</button>
+    <button id="downloadPdfBtn" class="btn btn-success">Download PDF Report</button>
+  </div>
+
+  <h4>Individual Teacher Allotments</h4>
+  <div class="table-responsive">
+    <table class="table table-bordered table-striped">
+      <thead>
+        <tr>
+          <th>Teacher ID</th>
+          <th>Status</th>
+          <th>Assigned Block</th>
+          <th>Assigned School</th>
+          <th>Fulfilled Preference</th>
+        </tr>
+      </thead>
+      <tbody id="resultTable"></tbody>
+    </table>
+  </div>
+
+  <h4 class="mt-5">Preference Fulfillment Percentages</h4>
+  <div class="table-responsive">
+    <table class="table table-bordered table-striped">
+      <thead>
+        <tr>
+          <th>Preference Number</th>
+          <th>Percentage Fulfilled (%)</th>
+        </tr>
+      </thead>
+      <tbody id="prefSummaryTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+    // Run Bulk Allotment
+    document.getElementById("bulkBtn").addEventListener("click", async () => {
+      if (!confirm("Are you sure you want to allot all pending teachers (6–8)?")) return;
+
+      const res = await fetch("/allot_all_teachers6_8", { method: "POST" });
+      const data = await res.json();
+
+      let table = document.getElementById("resultTable");
+      table.innerHTML = "";
+
+      let prefSummaryTable = document.getElementById("prefSummaryTable");
+      prefSummaryTable.innerHTML = "";
+
+      if (data.summary) {
+        data.summary.forEach(r => {
+          let fulfilledPrefBadge = r.fulfilled_pref 
+            ? `<span class="fulfilled-pref">${r.fulfilled_pref}</span>` 
+            : '-';
+
+          let row = `<tr>
+            <td>${r.teacher_id}</td>
+            <td>${r.status}</td>
+            <td>${r.assigned_block || '-'}</td>
+            <td>${r.assigned_school || '-'}</td>
+            <td>${fulfilledPrefBadge}</td>
+          </tr>`;
+          table.innerHTML += row;
+        });
+      }
+
+      if (data.pref_percentages) {
+        data.pref_percentages.forEach(p => {
+          let row = `<tr><td>${p.pref}</td><td>${p.percentage}%</td></tr>`;
+          prefSummaryTable.innerHTML += row;
+        });
+      }
+    });
+
+    // Download PDF Report
+    document.getElementById("downloadPdfBtn").addEventListener("click", () => {
+      if (!confirm("Generate PDF report for all allotted teachers (6–8)?")) return;
+      window.open("/download_bulk_report6_8", "_blank");
+    });
+
+    // Clear Allotments (you must add a route for 6_8)
+    document.getElementById("clearAllotmentBtn").addEventListener("click", async () => {
+      if (!confirm("Are you sure you want to clear all 6–8 allotments and restore vacancies?")) return;
+
+      const res = await fetch("/clear_allotments6_8", { method: "POST" }); // new endpoint for 6–8
+      const data = await res.json();
+
+      document.getElementById("resultTable").innerHTML = "";
+      document.getElementById("prefSummaryTable").innerHTML = "";
+
+      if (data.success) {
+        alert("Allotments (6–8) cleared successfully. Vacancy table restored.");
+      } else {
+        alert("Failed to clear allotments: " + (data.message || "Unknown error"));
+      }
+    });
+  </script>
+</body>
+</html>

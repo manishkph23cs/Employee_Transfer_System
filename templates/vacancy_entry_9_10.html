@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Vacancy Entry 9-10</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #f9fafb;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    h2 {
+      color: #004085;
+    }
+    table th, table td {
+      text-align: center;
+      vertical-align: middle;
+    }
+    .btn {
+      min-width: 120px;
+      margin-right: 10px;
+    }
+    @media (max-width: 768px) {
+      .btn {
+        width: 100%;
+        margin-bottom: 10px;
+      }
+    }
+  </style>
+</head>
+<body class="container mt-4">
+  <h2 class="mb-4">Update School Vacancies 9-10</h2>
+
+  <!-- Flash messages -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <form id="vacancyForm" method="POST" action="/vacancy_entry9_10">
+    <!-- UDISE + Search -->
+    <div class="mb-3">
+      <label for="udise" class="form-label">UDISE Code</label>
+      <div class="input-group">
+        <input type="text" class="form-control" id="udise" name="udise" placeholder="Enter UDISE Code" required>
+        <button type="button" id="searchBtn" class="btn btn-secondary">Search</button>
+      </div>
+    </div>
+
+    <!-- Vacancy inputs -->
+    <div class="mb-3">
+      <label class="form-label">Vacancy for Subjects</label>
+      <div class="row g-2">
+        <div class="col-6 col-md-3">
+          <input type="number" class="form-control" id="hindi" name="hindi" placeholder="HINDI" min="0">
+        </div>
+        <div class="col-6 col-md-3">
+          <input type="number" class="form-control" id="sanskrit" name="sanskrit" placeholder="SANSKRIT" min="0">
+        </div>
+        <div class="col-6 col-md-3">
+          <input type="number" class="form-control" id="bangla" name="bangla" placeholder="BANGLA" min="0">
+        </div>
+        <div class="col-6 col-md-3">
+          <input type="number" class="form-control" id="urdu" name="urdu" placeholder="URDU" min="0">
+        </div>
+        <div class="col-6 col-md-3 mt-2">
+          <input type="number" class="form-control" id="english" name="english" placeholder="ENGLISH" min="0">
+        </div>
+        <div class="col-6 col-md-3 mt-2">
+          <input type="number" class="form-control" id="math" name="math" placeholder="MATH" min="0">
+        </div>
+        <div class="col-6 col-md-3 mt-2">
+          <input type="number" class="form-control" id="science" name="science" placeholder="SCIENCE" min="0">
+        </div>
+        <div class="col-6 col-md-3 mt-2">
+          <input type="number" class="form-control" id="social_science" name="social_science" placeholder="SOCIAL SCIENCE" min="0">
+        </div>
+        <div class="col-6 col-md-3 mt-2">
+          <input type="number" class="form-control" id="music" name="music" placeholder="MUSIC" min="0">
+        </div>
+        <div class="col-6 col-md-3 mt-2">
+          <input type="number" class="form-control" id="art" name="art" placeholder="ART" min="0">
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Update Vacancy</button>
+  </form>
+
+  <!-- School details table -->
+  <div class="mt-4">
+    <h4>School Details</h4>
+    <table class="table table-bordered table-striped">
+      <thead>
+        <tr>
+          <th>Block</th>
+          <th>Cluster</th>
+          <th>School Name</th>
+          <th>UDISE</th>
+          <th>HINDI</th>
+          <th>SANSKRIT</th>
+          <th>BANGLA</th>
+          <th>URDU</th>
+          <th>ENGLISH</th>
+          <th>MATH</th>
+          <th>SCIENCE</th>
+          <th>SOCIAL SCIENCE</th>
+          <th>MUSIC</th>
+          <th>ART</th>
+        </tr>
+      </thead>
+      <tbody id="schoolDetailsTable"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const udiseInput = document.getElementById("udise");
+    const searchBtn = document.getElementById("searchBtn");
+    const schoolTable = document.getElementById("schoolDetailsTable");
+
+    async function fetchSchoolDetails() {
+      const udise = udiseInput.value.trim();
+      if (!udise) {
+        alert("Please enter a UDISE code.");
+        return;
+      }
+
+      try {
+        const res = await fetch(`/get_school9_10/${udise}`);
+        if (!res.ok) throw new Error("School not found");
+        const data = await res.json();
+
+        schoolTable.innerHTML = `
+          <tr>
+            <td>${data.block}</td>
+            <td>${data.cluster}</td>
+            <td>${data.school_name}</td>
+            <td>${data.udise}</td>
+            <td>${data.hindi || 0}</td>
+            <td>${data.sanskrit || 0}</td>
+            <td>${data.bangla || 0}</td>
+            <td>${data.urdu || 0}</td>
+            <td>${data.english || 0}</td>
+            <td>${data.math || 0}</td>
+            <td>${data.science || 0}</td>
+            <td>${data.social_science || 0}</td>
+            <td>${data.music || 0}</td>
+            <td>${data.art || 0}</td>
+          </tr>
+        `;
+
+        // populate input fields with current vacancies
+        document.getElementById("hindi").value = data.hindi || 0;
+        document.getElementById("sanskrit").value = data.sanskrit || 0;
+        document.getElementById("bangla").value = data.bangla || 0;
+        document.getElementById("urdu").value = data.urdu || 0;
+        document.getElementById("english").value = data.english || 0;
+        document.getElementById("math").value = data.math || 0;
+        document.getElementById("science").value = data.science || 0;
+        document.getElementById("social_science").value = data.social_science || 0;
+        document.getElementById("music").value = data.music || 0;
+        document.getElementById("art").value = data.art || 0;
+      } catch (err) {
+        alert(err.message);
+        schoolTable.innerHTML = "";
+      }
+    }
+
+    searchBtn.addEventListener("click", fetchSchoolDetails);
+    udiseInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        fetchSchoolDetails();
+      }
+    });
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
