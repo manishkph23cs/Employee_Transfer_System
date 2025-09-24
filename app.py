@@ -2181,6 +2181,261 @@ def get_schools9_10(block, cluster):
         return jsonify({"schools": schools})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-    
+    #Srsecondary 11-12
+# Route to display and update vacancy for srsecondary11_12
+# Route to display and update vacancy for srsecondary11_12
+@app.route("/vacancy_entry11_12", methods=["GET", "POST"])
+def vacancy_entry11_12():
+    if request.method == "POST":
+        udise = request.form.get("udise")
+
+        # Convert each field to int with default 0
+        hindi = int(request.form.get("hindi") or 0)
+        sanskrit = int(request.form.get("sanskrit") or 0)
+        bangla = int(request.form.get("bangla") or 0)
+        urdu = int(request.form.get("urdu") or 0)
+        english = int(request.form.get("english") or 0)
+        math = int(request.form.get("math") or 0)
+        maithili = int(request.form.get("maithili") or 0)
+        prakrit = int(request.form.get("prakrit") or 0)
+        magahi = int(request.form.get("magahi") or 0)
+        bhojpuri = int(request.form.get("bhojpuri") or 0)
+        arabic = int(request.form.get("arabic") or 0)
+        persian = int(request.form.get("persian") or 0)
+        pali = int(request.form.get("pali") or 0)
+        music = int(request.form.get("music") or 0)
+        philosophy = int(request.form.get("philosophy") or 0)
+        political_science = int(request.form.get("political_science") or 0)
+        psychology = int(request.form.get("psychology") or 0)
+        economics = int(request.form.get("economics") or 0)
+        home_science = int(request.form.get("home_science") or 0)
+        history = int(request.form.get("history") or 0)
+        geography = int(request.form.get("geography") or 0)
+        sociology = int(request.form.get("sociology") or 0)
+        mathematics = int(request.form.get("mathematics") or 0)
+        yoga_physical_education = int(request.form.get("yoga_physical_education") or 0)
+        multi_media_web_technology = int(request.form.get("multi_media_web_technology") or 0)
+        computer_science = int(request.form.get("computer_science") or 0)
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE srsecondary11_12
+                SET hindi = %s,
+                    sanskrit = %s,
+                    bangla = %s,
+                    urdu = %s,
+                    english = %s,
+                    math = %s,
+                    maithili = %s,
+                    prakrit = %s,
+                    magahi = %s,
+                    bhojpuri = %s,
+                    arabic = %s,
+                    persian = %s,
+                    pali = %s,
+                    music = %s,
+                    philosophy = %s,
+                    political_science = %s,
+                    psychology = %s,
+                    economics = %s,
+                    home_science = %s,
+                    history = %s,
+                    geography = %s,
+                    sociology = %s,
+                    mathematics = %s,
+                    yoga_physical_education = %s,
+                    multi_media_web_technology = %s,
+                    computer_science = %s
+                WHERE udise = %s
+            """, (hindi, sanskrit, bangla, urdu, english, math,
+                  maithili, prakrit, magahi, bhojpuri,
+                  arabic, persian, pali, music, philosophy,
+                  political_science, psychology, economics, home_science,
+                  history, geography, sociology, mathematics,
+                  yoga_physical_education, multi_media_web_technology,
+                  computer_science, udise))
+            conn.commit()
+            flash("Vacancy updated successfully!", "success")
+        except Exception as e:
+            conn.rollback()
+            flash(f"Error updating vacancy: {e}", "danger")
+        finally:
+            cur.close()
+            conn.close()
+
+        return redirect("/vacancy_entry11_12")
+
+    return render_template("vacancy_entry11_12.html")
+
+
+# Route to fetch school details by UDISE code for srsecondary11_12
+@app.route("/get_school11_12/<udise>")
+def get_school11_12(udise):  # <- unique function name
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        cur.execute("SELECT * FROM srsecondary11_12 WHERE udise = %s", (udise,))
+        school = cur.fetchone()
+        if school:
+            return jsonify(school)
+        else:
+            return jsonify({"error": "School not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cur.close()
+        conn.close()
+# Employee Entry for srsecondary11_12
+
+# -------------------- Employee Entry 11-12 --------------------
+from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
+from psycopg2.extras import RealDictCursor
+from datetime import datetime
+import re
+
+app = Flask(__name__)
+app.secret_key = "your_secret_key"
+
+def get_db_connection():
+    import psycopg2
+    conn = psycopg2.connect(
+        host="localhost", database="your_db", user="your_user", password="your_password"
+    )
+    return conn
+
+# -------------------- Employee Entry 11-12 --------------------
+@app.route("/employee_entry11_12", methods=["GET", "POST"])
+def employee_entry11_12():
+    teacher_data = None
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+
+    # Fetch available blocks
+    try:
+        cur.execute("SELECT DISTINCT block FROM secondary11_12 ORDER BY block;")
+        blocks = [row['block'] for row in cur.fetchall() if row.get('block')]
+    except Exception as e:
+        blocks = []
+        flash("Error fetching blocks: " + str(e), "danger")
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        teacher_id = (request.form.get("teacher_id") or "").strip()
+
+        if action == "search_teacher" and teacher_id:
+            cur.execute("SELECT * FROM teacher_profile11_12 WHERE teacher_id = %s", (teacher_id,))
+            teacher_data = cur.fetchone()
+            if not teacher_data:
+                flash("No teacher found with this ID. Please fill new details.", "warning")
+            cur.close()
+            conn.close()
+            return render_template("employee_entry11_12.html", data=teacher_data, available_blocks=blocks)
+
+        # Collect teacher details
+        form = request.form
+        def parse_date(d): 
+            if not d: return None
+            try: return datetime.strptime(d, "%Y-%m-%d").date()
+            except: return None
+
+        date_of_birth = parse_date(form.get("date_of_birth"))
+        joining_date = parse_date(form.get("joining_date"))
+        specially_abled = (form.get("specially_abled") == "true")
+
+        # Current working UDISE auto-fill
+        current_working_udise = form.get("current_working_udise")
+        if not current_working_udise and form.get("school"):
+            cur.execute("SELECT udise FROM secondary11_12 WHERE school_name = %s", (form.get("school"),))
+            row = cur.fetchone()
+            if row: current_working_udise = row['udise']
+
+        # Preferences
+        prefs = []
+        for i in range(1, 11):
+            prefs.extend([
+                form.get(f"block{i}") or None,
+                form.get(f"cluster{i}") or None,
+                form.get(f"school{i}") or None,
+                form.get(f"udise{i}") or None
+            ])
+
+        fields = [
+            "teacher_id","teacher_name","father_name","mother_name","date_of_birth","gender",
+            "social_category","mobile_number","email_id","aadhaar","pan","marital_status",
+            "blood_group","religion","nationality","specially_abled","joining_date","joining_type",
+            "designation","working_status","district","block","school","current_working_udise","subject"
+        ] + [f"{f}{i}" for i in range(1,11) for f in ["block","cluster","school","udise"]]
+
+        values = [
+            teacher_id, form.get("teacher_name"), form.get("father_name"), form.get("mother_name"),
+            date_of_birth, form.get("gender"), form.get("social_category"),
+            form.get("mobile_number"), form.get("email_id"), form.get("aadhaar"), form.get("pan"),
+            form.get("marital_status"), form.get("blood_group"), form.get("religion"), form.get("nationality"),
+            specially_abled, joining_date, form.get("joining_type"), form.get("designation"), form.get("working_status"),
+            form.get("district"), form.get("block"), form.get("school"), current_working_udise, form.get("subject")
+        ] + prefs
+
+        # Upsert
+        placeholders = ", ".join([f"{f}=%s" for f in fields])
+        sql = f"""
+        INSERT INTO teacher_profile11_12 ({','.join(fields)})
+        VALUES ({','.join(['%s']*len(fields))})
+        ON CONFLICT (teacher_id) DO UPDATE SET {placeholders}
+        """
+        try:
+            cur.execute(sql, values + values)
+            conn.commit()
+            flash("Teacher record saved successfully.", "success")
+            if action == "save_next":
+                return redirect(url_for("employee_entry11_12"))
+        except Exception as e:
+            conn.rollback()
+            flash("Database error: " + str(e), "danger")
+        finally:
+            cur.close()
+            conn.close()
+            return redirect(url_for("employee_entry11_12"))
+
+    cur.close()
+    conn.close()
+    return render_template("employee_entry11_12.html", data=teacher_data, available_blocks=blocks)
+
+# -------------------- AJAX endpoints --------------------
+
+@app.route("/get_udise", methods=["GET"])
+def get_udise():
+    school_name = request.args.get("school")
+    if not school_name: return jsonify({"udise": ""})
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        cur.execute("SELECT udise FROM secondary11_12 WHERE school_name = %s", (school_name,))
+        row = cur.fetchone()
+        return jsonify({"udise": row['udise'] if row else ""})
+    finally:
+        cur.close()
+        conn.close()
+
+# -------------------- Blocks / Clusters / Schools endpoints --------------------
+@app.route("/get_clusters_for_block_11_12/<block_name>")
+def get_clusters_for_block_11_12(block_name):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT DISTINCT cluster1 FROM teacher_profile11_12 WHERE block1=%s", (block_name,))
+    clusters = [r[0] for r in cur.fetchall() if r[0]]
+    cur.close(); conn.close()
+    return jsonify(clusters)
+
+@app.route("/get_schools_for_block_cluster_11_12/<block_name>/<cluster_name>")
+def get_schools_for_block_cluster_11_12(block_name, cluster_name):
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT DISTINCT school1 FROM teacher_profile11_12 WHERE block1=%s AND cluster1=%s", (block_name, cluster_name))
+    schools = [r[0] for r in cur.fetchall() if r[0]]
+    cur.close(); conn.close()
+    return jsonify(schools)
+
 if __name__ == "__main__":
     app.run(debug=True)
