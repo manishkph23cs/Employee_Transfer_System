@@ -47,6 +47,19 @@ SUBJECT_VAC_COL_MAP = {
     "BANGLA": "vac_sub3",
     # add more mappings as required
 }
+SUBJECT_VAC_COL_MAP9_10 = {
+    "HINDI": "hindi",
+    "URDU": "urdu",
+    "BANGLA": "bangla",
+    "ENGLISH": "english",
+    "MATH": "math",
+    "SCIENCE": "science",
+    "SOCIAL SCIENCE": "social_science",
+    "SANSKRIT": "sanskrit",
+    "music": "music",
+    "art": "art",
+}
+
 SUBJECT_VAC_COL_MAP = {
     "HINDI": "hindi",
     "URDU": "urdu",
@@ -1489,7 +1502,7 @@ def get_school(udise):
     finally:
         cur.close()
         conn.close()
-
+#vacancy_entry6_8
 @app.route("/vacancy_entry", methods=["POST"])
 def vacancy_entry_post():
     if request.method == "POST":
@@ -1789,6 +1802,75 @@ def employee_entry9_10():
     cur.close()
     conn.close()
     return render_template("employee_entry9_10.html", data=teacher_data, available_blocks=available_blocks)
+# Route to display and update vacancy for secondary9_10
+@app.route("/vacancy_entry9_10", methods=["GET", "POST"])
+def vacancy_entry9_10():
+    if request.method == "POST":
+        udise = request.form.get("udise")
+
+        # Convert all to int (default 0)
+        hindi = int(request.form.get("hindi") or 0)
+        sanskrit = int(request.form.get("sanskrit") or 0)
+        bangla = int(request.form.get("bangla") or 0)
+        urdu = int(request.form.get("urdu") or 0)
+        english = int(request.form.get("english") or 0)
+        math = int(request.form.get("math") or 0)
+        science = int(request.form.get("science") or 0)
+        social_science = int(request.form.get("social_science") or 0)
+        music = int(request.form.get("music") or 0)
+        art = int(request.form.get("art") or 0)
+
+        conn = get_db_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("""
+                UPDATE secondary9_10
+                SET hindi = %s,
+                    sanskrit = %s,
+                    bangla = %s,
+                    urdu = %s,
+                    english = %s,
+                    math = %s,
+                    science = %s,
+                    social_science = %s,
+                    music = %s,
+                    art = %s
+                WHERE udise = %s
+            """, (hindi, sanskrit, bangla, urdu, english, math, science,
+                  social_science, music, art, udise))
+
+            conn.commit()
+            flash("Vacancy updated successfully!", "success")
+        except Exception as e:
+            conn.rollback()
+            flash(f"Error updating vacancy: {e}", "danger")
+        finally:
+            cur.close()
+            conn.close()
+
+        return redirect("/vacancy_entry9_10")
+
+    return render_template("vacancy_entry9_10.html")
+
+
+# Route to fetch school details by UDISE code for secondary9_10
+@app.route("/get_school9_10/<udise>")
+def get_school9_10(udise):
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        cur.execute("SELECT * FROM secondary9_10 WHERE udise = %s", (udise,))
+        school = cur.fetchone()
+        if school:
+            return jsonify(school)
+        else:
+            return jsonify({"error": "School not found"}), 404
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cur.close()
+        conn.close()
+
 # Display bulk allotment page
 @app.route("/bulk_allotment9_10")
 def bulk_allotment9_10_page():
@@ -1864,7 +1946,7 @@ def allot_all_teachers9_10():
             nearest = None
             nearest_dist = float('inf')
             fulfilled_pref = None
-            vac_col_for_subject = SUBJECT_VAC_COL_MAP.get(subject)  # make sure this map exists for 9-10
+            vac_col_for_subject = SUBJECT_VAC_COL_MAP9_10.get(subject)  # make sure this map exists for 9-10
 
             # STEP 1: Check preferences
             for idx, ud in enumerate(prefs, start=1):
@@ -2057,20 +2139,24 @@ def download_bulk_report9_10():
         download_name="bulk_allotment_report9_10.pdf",
         mimetype="application/pdf"
     )
+# Route to fetch school details by UDISE code for secondary9_10
 @app.route("/get_school9_10/<udise>")
-def get_school9_10(udise):
+def get_school9_10_secondary(udise):  # <--- NEW UNIQUE NAME
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
     try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM secondary9_10 WHERE udise=%s", (udise,))
-        data = cur.fetchone()
-        cur.close()
-        conn.close()
-        if data:
-            return jsonify(data)
-        return jsonify({"error": "School not found"}), 404
+        cur.execute("SELECT * FROM secondary9_10 WHERE udise = %s", (udise,))
+        school = cur.fetchone()
+        if school:
+            return jsonify(school)
+        else:
+            return jsonify({"error": "School not found"}), 404
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+    finally:
+        cur.close()
+        conn.close()
+
 @app.route("/get_clusters9_10/<block>")
 def get_clusters9_10(block):
     try:
