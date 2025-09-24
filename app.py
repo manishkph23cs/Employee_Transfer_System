@@ -1578,6 +1578,7 @@ def get_school6_8(udise):
     finally:
         cur.close()
         conn.close()
+
 #employee Entry 9-10
 # ------------------------
 @app.route("/employee_entry9_10", methods=["GET", "POST"])
@@ -2006,7 +2007,6 @@ def allot_all_teachers9_10():
 
     return jsonify({"summary": result_summary, "pref_percentages": pref_percentages})
 
-
 @app.route("/download_bulk_report9_10")
 def download_bulk_report9_10():
     conn = get_db_connection()
@@ -2095,6 +2095,6 @@ def get_schools9_10(block, cluster):
         return jsonify({"schools": schools})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
+    
 if __name__ == "__main__":
     app.run(debug=True)
