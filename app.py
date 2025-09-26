@@ -69,24 +69,55 @@ SUBJECT_VAC_COL_MAP = {
     "SCIENCE": "science",
     "SOCIAL SCIENCE": "social_science"
 }
+# Subject → vacancy column mapping for srsecondary11_12 (11–12)
+SUBJECT_VAC_COL_MAP11_12 = {
+    "HINDI": "hindi",
+    "SANSKRIT": "sanskrit",
+    "BANGLA": "bangla",
+    "URDU": "urdu",
+    "ENGLISH": "english",
+    "MATH": "math",
+    "MAITHILI": "maithili",
+    "PRAKRIT": "prakrit",
+    "MAGAHI": "magahi",
+    "BHOJPURI": "bhojpuri",
+    "ARABIC": "arabic",
+    "PERSIAN": "persian",
+    "PALI": "pali",
+    "MUSIC": "music",
+    "PHILOSOPHY": "philosophy",
+    "POLITICAL_SCIENCE": "political_science",
+    "PSYCHOLOGY": "psychology",
+    "ECONOMICS": "economics",
+    "HOME_SCIENCE": "home_science",
+    "HISTORY": "history",
+    "GEOGRAPHY": "geography",
+    "SOCIOLOGY": "sociology",
+    "MATHEMATICS": "mathematics",
+    "YOGA_PHYSICAL_EDUCATION": "yoga_physical_education",
+    "MULTI_MEDIA_WEB_TECHNOLOGY": "multi_media_web_technology",
+    "COMPUTER_SCIENCE": "computer_science"
+}
 
 
 # ------------------------
 # Authentication
 # ------------------------
+# -------- Home Route --------
 @app.route('/')
 def home():
-    return redirect(url_for('login'))
+    return redirect(url_for('login_view'))
 
+# -------- Signup Route --------
 @app.route('/signup', methods=['GET', 'POST'])
-def signup():
+def signup_view():
     conn = get_db_connection()
     cur = conn.cursor()
     if request.method == 'POST':
         user_id = request.form['user_id']
         password = request.form['password']
-        user_type = request.form['user_type']
-        state = request.form['state']
+        user_type = request.form['role']  # role in your signup form
+        state = request.form.get('state', None)
         hashed_password = generate_password_hash(password)
         try:
             cur.execute(
@@ -95,7 +126,7 @@ def signup():
             )
             conn.commit()
             flash("Signup successful! Please login.", "success")
-            return redirect(url_for('login'))
+            return redirect(url_for('login_view'))
         except Exception as e:
             conn.rollback()
             flash("Error: " + str(e), "danger")
@@ -110,44 +141,51 @@ def login():
     if request.method == 'POST':
         user_id = request.form['user_id']
         password = request.form['password']
+
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute("SELECT password, user_type FROM users WHERE user_id = %s", (user_id,))
         user = cur.fetchone()
         conn.close()
+
         if user and check_password_hash(user[0], password):
             session['user_id'] = user_id
-            session['user_type'] = user[1]
-            if user[1].lower() == "nodal":
-                return redirect(url_for('nodal_dashboard'))
-            elif user[1].lower() == "operator":
-                return redirect(url_for('employee_entry'))
+            session['user_type'] = user[1].lower()
+
+            # Redirect based on user type
+            if session['user_type'] == 'nodal':
+                return redirect(url_for('nodal_dashboard_view'))
+            elif session['user_type'] == 'operator':
+                return redirect(url_for('operator_dashboard_view'))
             else:
                 flash("Invalid user type", "danger")
         else:
             flash("Invalid credentials", "danger")
+
     return render_template('login.html')
 
-@app.route('/nodal')
-def nodal_dashboard():
-    if 'user_id' not in session or session.get('user_type', '').lower() != 'nodal':
+# --- Nodal Dashboard ---
+@app.route('/nodal-dashboard')
+def nodal_dashboard_view():
+    if 'user_id' not in session or session.get('user_type') != 'nodal':
         flash("Unauthorized! Please login as Nodal", "danger")
         return redirect(url_for('login'))
-    return render_template('nodal.html', user_type="Nodal")
+    return render_template('nodal_dashboard.html', user_type="Nodal")
 
-@app.route('/operator')
-def operator_dashboard():
-    if 'user_id' not in session or session.get('user_type', '').lower() != 'operator':
+# --- Operator Dashboard ---
+@app.route('/operator-dashboard')
+def operator_dashboard_view():
+    if 'user_id' not in session or session.get('user_type') != 'operator':
         flash("Unauthorized! Please login as Operator", "danger")
         return redirect(url_for('login'))
-    return render_template('employee_entry.html', user_type="Operator")
+    return render_template('operator_dashboard.html', user_type="Operator")
 
+# --- Logout ---
 @app.route('/logout')
 def logout():
     session.clear()
     flash("Logged out successfully", "info")
     return redirect(url_for('login'))
-
 # ------------------------
 # API endpoints for dynamic selects
 # ------------------------
@@ -684,6 +722,7 @@ def employee_entry6_8():
     cur.close()
     conn.close()
     return render_template("employee_entry6_8.html", data=teacher_data, available_blocks=available_blocks)
+
 #clearing allotments    
 @app.route("/clear_allotments", methods=["POST"])
 def clear_allotments():
@@ -1870,11 +1909,13 @@ def get_school9_10(udise):
     finally:
         cur.close()
         conn.close()
-
-# Display bulk allotment page
+# ---------------- Bulk Allotment Page9-10 ----------------
 @app.route("/bulk_allotment9_10")
 def bulk_allotment9_10_page():
     return render_template("bulk_allotment9_10.html")
+
+
+# Display bulk allotment page
 
 
 @app.route("/allot_all_teachers9_10", methods=["POST"])
@@ -2290,20 +2331,6 @@ def get_school11_12(udise):  # <- unique function name
 # Employee Entry for srsecondary11_12
 
 # -------------------- Employee Entry 11-12 --------------------
-from flask import Flask, render_template, request, redirect, url_for, flash, jsonify
-from psycopg2.extras import RealDictCursor
-from datetime import datetime
-import re
-
-app = Flask(__name__)
-app.secret_key = "your_secret_key"
-
-def get_db_connection():
-    import psycopg2
-    conn = psycopg2.connect(
-        host="localhost", database="your_db", user="your_user", password="your_password"
-    )
-    return conn
 
 # -------------------- Employee Entry 11-12 --------------------
 @app.route("/employee_entry11_12", methods=["GET", "POST"])
@@ -2314,7 +2341,7 @@ def employee_entry11_12():
 
     # Fetch available blocks
     try:
-        cur.execute("SELECT DISTINCT block FROM secondary11_12 ORDER BY block;")
+        cur.execute("SELECT DISTINCT block FROM srsecondary11_12 ORDER BY block;")
         blocks = [row['block'] for row in cur.fetchall() if row.get('block')]
     except Exception as e:
         blocks = []
@@ -2347,7 +2374,7 @@ def employee_entry11_12():
         # Current working UDISE auto-fill
         current_working_udise = form.get("current_working_udise")
         if not current_working_udise and form.get("school"):
-            cur.execute("SELECT udise FROM secondary11_12 WHERE school_name = %s", (form.get("school"),))
+            cur.execute("SELECT udise FROM srsecondary11_12 WHERE school_name = %s", (form.get("school"),))
             row = cur.fetchone()
             if row: current_working_udise = row['udise']
 
@@ -2411,7 +2438,7 @@ def get_udise():
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=RealDictCursor)
     try:
-        cur.execute("SELECT udise FROM secondary11_12 WHERE school_name = %s", (school_name,))
+        cur.execute("SELECT udise FROM srsecondary11_12 WHERE school_name = %s", (school_name,))
         row = cur.fetchone()
         return jsonify({"udise": row['udise'] if row else ""})
     finally:
@@ -2437,5 +2464,226 @@ def get_schools_for_block_cluster_11_12(block_name, cluster_name):
     cur.close(); conn.close()
     return jsonify(schools)
 
+
+
+
+# ---------------- Bulk Allotment Page11-12 ----------------
+@app.route("/bulk_allotment11_12")
+def bulk_allotment11_12_page():
+    return render_template("bulk_allotment11_12.html")
+
+# ---------------- Bulk Allotment ----------------
+@app.route("/allot_all_teachers11_12", methods=["POST"])
+def allot_all_teachers11_12():
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    result_summary = []
+    pref_count = {i: 0 for i in range(1, 11)}
+    try:
+        # Fetch all teachers
+        cur.execute("""
+            SELECT teacher_id, subject, school, allotted_school, allotted_udise,
+                   udise1, udise2, udise3, udise4, udise5,
+                   udise6, udise7, udise8, udise9, udise10
+            FROM teacher_profile11_12
+        """)
+        teachers = cur.fetchall()
+
+        for t in teachers:
+            teacher_id = t['teacher_id']
+            subject = (t.get('subject') or '').upper().strip()
+            vac_col = SUBJECT_VAC_COL_MAP11_12.get(subject)
+            if not vac_col:
+                result_summary.append({"teacher_id": teacher_id, "status": f"Unknown subject: {subject}",
+                                       "assigned_block": None, "assigned_school": None, "fulfilled_pref": None})
+                continue
+
+            prefs = [t.get(f'udise{i}') for i in range(1, 11) if t.get(f'udise{i}')]
+            if not prefs:
+                result_summary.append({"teacher_id": teacher_id, "status": "No preferences",
+                                       "assigned_block": None, "assigned_school": None, "fulfilled_pref": None})
+                continue
+
+            # Origin coordinates
+            origin_lat = origin_lon = None
+            if t.get('school'):
+                cur.execute('SELECT school_lat, school_long FROM srsecondary11_12 WHERE school_name=%s', (t['school'],))
+                row = cur.fetchone()
+                if row:
+                    origin_lat = float(row['school_lat'])
+                    origin_lon = float(row['school_long'])
+            if origin_lat is None or origin_lon is None:
+                for u in prefs:
+                    cur.execute('SELECT school_lat, school_long FROM srsecondary11_12 WHERE udise=%s', (u,))
+                    row = cur.fetchone()
+                    if row:
+                        origin_lat = float(row['school_lat'])
+                        origin_lon = float(row['school_long'])
+                        break
+            if origin_lat is None or origin_lon is None:
+                result_summary.append({"teacher_id": teacher_id, "status": "No location data",
+                                       "assigned_block": None, "assigned_school": None, "fulfilled_pref": None})
+                continue
+
+            nearest = None
+            nearest_dist = float('inf')
+            fulfilled_pref = None
+
+            # STEP 1: Check all preferences first
+            for idx, ud in enumerate(prefs, start=1):
+                cur.execute('SELECT * FROM srsecondary11_12 WHERE udise=%s', (ud,))
+                srow = cur.fetchone()
+                if srow and srow.get(vac_col) and srow[vac_col] > 0:
+                    try:
+                        dist = haversine_km(origin_lat, origin_lon, float(srow['school_lat']), float(srow['school_long']))
+                        if dist < nearest_dist:
+                            nearest_dist = dist
+                            nearest = srow
+                            fulfilled_pref = idx
+                    except: continue
+
+            # STEP 2: Neighbor fallback if no preference found
+            if not nearest:
+                for idx, ud in enumerate(prefs, start=1):
+                    cur.execute('SELECT * FROM srsecondary11_12')
+                    schools = cur.fetchall()
+                    cur.execute('SELECT school_lat, school_long FROM srsecondary11_12 WHERE udise=%s', (ud,))
+                    pref_row = cur.fetchone()
+                    if not pref_row: continue
+                    try:
+                        pref_lat = float(pref_row['school_lat'])
+                        pref_lon = float(pref_row['school_long'])
+                    except: continue
+                    for s in schools:
+                        if not s.get(vac_col) or s[vac_col] <= 0: continue
+                        try:
+                            dist = haversine_km(pref_lat, pref_lon, float(s['school_lat']), float(s['school_long']))
+                        except: continue
+                        if dist < nearest_dist:
+                            nearest_dist = dist
+                            nearest = s
+                            fulfilled_pref = idx
+
+            # STEP 3: Final fallback: nearest school with vacancy
+            if not nearest:
+                cur.execute('SELECT * FROM srsecondary11_12')
+                schools = cur.fetchall()
+                for s in schools:
+                    if not s.get(vac_col) or s[vac_col] <= 0: continue
+                    try:
+                        dist = haversine_km(origin_lat, origin_lon, float(s['school_lat']), float(s['school_long']))
+                    except: continue
+                    if dist < nearest_dist:
+                        nearest_dist = dist
+                        nearest = s
+                        fulfilled_pref = 0
+
+            # STEP 4: Allot teacher
+            if nearest:
+                assigned_school = nearest['school_name']
+                assigned_block = nearest.get('block') or nearest.get('cluster') or "Unknown"
+
+                # Restore vacancy at old allotted school
+                if t.get('allotted_udise'):
+                    cur.execute(f"UPDATE srsecondary11_12 SET {vac_col} = COALESCE({vac_col},0)+1 WHERE udise=%s",
+                                (t['allotted_udise'],))
+
+                # Decrease vacancy at new school
+                cur.execute(f"UPDATE srsecondary11_12 SET {vac_col} = GREATEST(COALESCE({vac_col},0)-1,0) WHERE udise=%s",
+                            (nearest['udise'],))
+
+                # Update teacher profile
+                cur.execute("""
+                    UPDATE teacher_profile11_12
+                    SET allotted_school=%s, allotted_udise=%s,
+                        assigned_block=%s, status='Allotted',
+                        fulfilled_pref=%s, allotted_distance_km=%s
+                    WHERE teacher_id=%s
+                """, (assigned_school, nearest['udise'], assigned_block, fulfilled_pref or 0, round(nearest_dist,3), teacher_id))
+                conn.commit()
+                result_summary.append({"teacher_id": teacher_id, "status": "Allotted",
+                                       "assigned_block": assigned_block, "assigned_school": assigned_school,
+                                       "fulfilled_pref": fulfilled_pref or 0})
+                if fulfilled_pref in pref_count:
+                    pref_count[fulfilled_pref] += 1
+            else:
+                result_summary.append({"teacher_id": teacher_id, "status": "No vacancy found",
+                                       "assigned_block": None, "assigned_school": None, "fulfilled_pref": None})
+
+        total = len(teachers)
+        pref_percentages = [{"pref": k, "percentage": round(v*100/total,2)} for k,v in pref_count.items() if v>0]
+        return jsonify({"summary": result_summary, "pref_percentages": pref_percentages})
+
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": str(e)}), 500
+    finally:
+        cur.close()
+        conn.close()
+
+# ---------------- Clear Allotments ----------------
+@app.route("/clear_allotments11_12", methods=["POST"])
+def clear_allotments11_12():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT * FROM teacher_profile11_12 WHERE allotted_udise IS NOT NULL AND allotted_udise<>''")
+        teachers = cur.fetchall()
+        for t in teachers:
+            subject = t[39]  # Adjust index if needed
+            vac_col = SUBJECT_VAC_COL_MAP11_12.get(subject.upper())
+            if vac_col and t[37]:  # allotted_udise index
+                cur.execute(f"UPDATE srsecondary11_12 SET {vac_col}=COALESCE({vac_col},0)+1 WHERE udise=%s", (t[37],))
+        cur.execute("UPDATE teacher_profile11_12 SET allotted_school=NULL, allotted_udise=NULL, assigned_block=NULL, status=NULL, fulfilled_pref=NULL, allotted_distance_km=NULL")
+        conn.commit()
+        return jsonify({"success": True})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"success": False, "message": str(e)})
+    finally:
+        cur.close()
+        conn.close()
+
+# ---------------- Download PDF ----------------
+@app.route("/download_bulk_report11_12")
+def download_bulk_report11_12():
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    cur.execute("""
+        SELECT teacher_id, allotted_school, allotted_udise, assigned_block, status, fulfilled_pref
+        FROM teacher_profile11_12
+        WHERE allotted_udise IS NOT NULL AND allotted_udise <> ''
+        ORDER BY teacher_id
+    """)
+    data = cur.fetchall()
+    cur.close()
+    conn.close()
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4)
+    width, height = A4
+    pdf.setFont("Helvetica-Bold", 14)
+    pdf.drawString(50, height-50, "Bulk Teacher Allotment Report (11–12)")
+    headers = ["Teacher ID", "Status", "Assigned Block", "Allotted School", "Fulfilled Pref"]
+    x_positions = [50, 150, 250, 350, 500]
+    pdf.setFont("Helvetica-Bold", 12)
+    y = height-80
+    for x, header in zip(x_positions, headers):
+        pdf.drawString(x, y, header)
+    pdf.setFont("Helvetica", 12)
+    y -= 20
+    for r in data:
+        pdf.drawString(x_positions[0], y, str(r['teacher_id']))
+        pdf.drawString(x_positions[1], y, str(r.get('status','-')))
+        pdf.drawString(x_positions[2], y, str(r.get('assigned_block','-')))
+        pdf.drawString(x_positions[3], y, str(r.get('allotted_school','-')))
+        pdf.drawString(x_positions[4], y, str(r.get('fulfilled_pref','-')))
+        y -= 20
+        if y < 50:
+            pdf.showPage()
+            y = height-50
+            pdf.setFont("Helvetica", 12)
+    pdf.save()
+    buffer.seek(0)
+    return send_file(buffer, as_attachment=True, download_name="bulk_allotment_report11_12.pdf", mimetype="application/pdf")
 if __name__ == "__main__":
     app.run(debug=True)

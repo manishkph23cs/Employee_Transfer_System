@@ -5,21 +5,210 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Nodal Dashboard</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body {
+      background: #eef2f7;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    .container {
+      max-width: 1000px;
+    }
+
+    h2 {
+      color: #0d6efd;
+      text-align: center;
+      margin-bottom: 30px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    /* Class Selection Box */
+    .class-selection {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      border: 3px solid #0d6efd;
+      border-radius: 15px;
+      padding: 20px 10px;
+      background: #fff;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      margin-bottom: 15px;
+      transition: border-color 0.3s;
+    }
+
+    .radio-label {
+      margin: 10px 20px;
+      font-weight: bold;
+      font-size: 1.5rem;
+      cursor: pointer;
+      padding: 10px 15px;
+      border-radius: 10px;
+      transition: all 0.3s;
+    }
+
+    /* Hover effect for radio labels */
+    .radio-label:hover {
+      background: #0d6efd;
+      color: #fff;
+      transform: scale(1.1);
+    }
+
+    /* Selected class highlight */
+    .radio-label.selected {
+      background: #0d6efd;
+      color: #fff;
+      transform: scale(1.1);
+    }
+
+    /* Selected Class Badge */
+    .selected-class-badge {
+      display: block;
+      margin: 15px auto;
+      font-size: 2rem;
+      font-weight: bold;
+      text-align: center;
+      border: 3px solid #0d6efd;
+      padding: 15px 20px;
+      border-radius: 10px;
+      color: #0d6efd;
+      background: #fff;
+      width: fit-content;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      transition: all 0.3s;
+    }
+
+    /* Menu Cards */
+    .menu-section {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+      margin-top: 25px;
+    }
+
+    .menu-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 25px 15px;
+      border-radius: 15px;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 500;
+      font-size: 1.1rem;
+      transition: transform 0.3s, box-shadow 0.3s, background 0.3s;
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeInUp 0.5s forwards;
+    }
+
+    .menu-card:hover {
+      transform: translateY(-7px) scale(1.05);
+      box-shadow: 0 12px 25px rgba(0,0,0,0.2);
+      background: linear-gradient(135deg, #0d6efd, #6610f2);
+    }
+
+    .vacancy { background: linear-gradient(135deg, #0d6efd, #0dcaf0); }
+    .employee { background: linear-gradient(135deg, #dc3545, #ff6b6b); }
+    .bulk { background: linear-gradient(135deg, #198754, #63e6be); }
+
+    .menu-card i {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+      transition: transform 0.3s;
+    }
+
+    .menu-card:hover i {
+      transform: rotate(10deg);
+    }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
 </head>
-<body class="bg-light">
+<body>
   <div class="container mt-5">
-    <h2 class="mb-4">Nodal Dashboard</h2>
-    <div class="list-group">
-      <a href="{{ url_for('vacancy_entry') }}" class="list-group-item list-group-item-action">
-        Vacancy Entry
-      </a>
-      <a href="{{ url_for('employee_entry') }}" class="list-group-item list-group-item-action">
-        Employee Entry
-      </a>
-      <a href="{{ url_for('bulk_teacher_allotment') }}" class="list-group-item list-group-item-action">
-        Bulk Allotment
-      </a>
+    <h2><i class="bi bi-speedometer2"></i> Nodal Dashboard</h2>
+
+    <!-- Class Range Selection in Bordered Box -->
+    <div class="class-selection" id="classSelection">
+      <label class="radio-label">
+        <input type="radio" name="classRange" value="1-5"> Class 1–5
+      </label>
+      <label class="radio-label">
+        <input type="radio" name="classRange" value="6-8"> Class 6–8
+      </label>
+      <label class="radio-label">
+        <input type="radio" name="classRange" value="9-10"> Class 9–10
+      </label>
+      <label class="radio-label">
+        <input type="radio" name="classRange" value="11-12"> Class 11–12
+      </label>
+    </div>
+
+    <span id="selectedClass" class="selected-class-badge">No class selected</span>
+
+    <!-- Dynamic Menu Links -->
+    <div class="menu-section" id="menuLinks">
+      <p class="text-muted text-center">Select a class range to see available actions.</p>
     </div>
   </div>
+
+  <script>
+    const menuLinks = document.getElementById('menuLinks');
+    const selectedClassBadge = document.getElementById('selectedClass');
+    const radioLabels = document.querySelectorAll('.radio-label');
+
+    const classMenu = {
+      "1-5": [
+        { text: "Vacancy Entry", url: "{{ url_for('vacancy_entry') }}", type: "vacancy", icon: "bi-file-earmark-text" },
+        { text: "Employee Entry", url: "{{ url_for('employee_entry') }}", type: "employee", icon: "bi-person-lines-fill" },
+        { text: "Bulk Allotment", url: "{{ url_for('bulk_allotment_page') }}", type: "bulk", icon: "bi-people-fill" }
+      ],
+      "6-8": [
+        { text: "Vacancy Entry 6-8", url: "{{ url_for('vacancy_entry6_8') }}", type: "vacancy", icon: "bi-file-earmark-text" },
+        { text: "Employee Entry 6-8", url: "{{ url_for('employee_entry6_8') }}", type: "employee", icon: "bi-person-lines-fill" },
+        { text: "Bulk Allotment 6-8", url: "{{ url_for('bulk_allotment6_8_page') }}", type: "bulk", icon: "bi-people-fill" }
+      ],
+      "9-10": [
+        { text: "Vacancy Entry 9-10", url: "{{ url_for('vacancy_entry9_10') }}", type: "vacancy", icon: "bi-file-earmark-text" },
+        { text: "Employee Entry 9-10", url: "{{ url_for('employee_entry9_10') }}", type: "employee", icon: "bi-person-lines-fill" },
+        { text: "Bulk Allotment 9-10", url: "{{ url_for('bulk_allotment9_10_page') }}", type: "bulk", icon: "bi-people-fill" }
+      ],
+      "11-12": [
+        { text: "Vacancy Entry 11-12", url: "{{ url_for('vacancy_entry11_12') }}", type: "vacancy", icon: "bi-file-earmark-text" },
+        { text: "Employee Entry 11-12", url: "{{ url_for('employee_entry11_12') }}", type: "employee", icon: "bi-person-lines-fill" },
+        { text: "Bulk Allotment 11-12", url: "{{ url_for('bulk_allotment11_12_page') }}", type: "bulk", icon: "bi-people-fill" }
+      ]
+    };
+
+    document.querySelectorAll('input[name="classRange"]').forEach(radio => {
+      radio.addEventListener('change', function() {
+        const selected = this.value;
+
+        // Update badge
+        selectedClassBadge.textContent = `Class ${selected}`;
+
+        // Highlight selected radio button
+        radioLabels.forEach(label => label.classList.remove('selected'));
+        this.parentElement.classList.add('selected');
+
+        // Update menu links
+        menuLinks.innerHTML = "";
+        classMenu[selected].forEach((link, index) => {
+          const a = document.createElement('a');
+          a.href = link.url;
+          a.className = `menu-card ${link.type} text-center`;
+          a.style.animationDelay = `${index * 0.1}s`;
+          a.innerHTML = `<i class="bi ${link.icon}"></i>${link.text}`;
+          menuLinks.appendChild(a);
+        });
+      });
+    });
+  </script>
 </body>
 </html>
