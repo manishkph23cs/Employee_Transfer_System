@@ -106,7 +106,8 @@ SUBJECT_VAC_COL_MAP11_12 = {
 # -------- Home Route --------
 @app.route('/')
 def home():
-    return redirect(url_for('login_view'))
+    return redirect(url_for('login'))
+
 
 # -------- Signup Route --------
 @app.route('/signup', methods=['GET', 'POST'])
@@ -186,6 +187,9 @@ def logout():
     session.clear()
     flash("Logged out successfully", "info")
     return redirect(url_for('login'))
+@app.route('/debug-session')
+def debug_session():
+    return dict(session)
 # ------------------------
 # API endpoints for dynamic selects
 # ------------------------
@@ -1841,7 +1845,9 @@ def employee_entry9_10():
     cur.close()
     conn.close()
     return render_template("employee_entry9_10.html", data=teacher_data, available_blocks=available_blocks)
+
 # Route to display and update vacancy for secondary9_10
+
 @app.route("/vacancy_entry9_10", methods=["GET", "POST"])
 def vacancy_entry9_10():
     if request.method == "POST":
@@ -2129,6 +2135,27 @@ def allot_all_teachers9_10():
     pref_percentages = [{"pref": k, "percentage": round(v*100/total,2)} for k,v in pref_count.items() if v>0]
 
     return jsonify({"summary": result_summary, "pref_percentages": pref_percentages})
+@app.route("/clear_allotments9_10", methods=["POST"])
+def clear_allotments9_10():
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT * FROM teacher_profile9_10 WHERE allotted_udise IS NOT NULL AND allotted_udise<>''")
+        teachers = cur.fetchall()
+        for t in teachers:
+            subject = t[39]  # Adjust index if needed
+            vac_col = SUBJECT_VAC_COL_MAP9_10.get(subject.upper())
+            if vac_col and t[37]:  # allotted_udise index
+                cur.execute(f"UPDATE srsecondary9_10 SET {vac_col}=COALESCE({vac_col},0)+1 WHERE udise=%s", (t[37],))
+        cur.execute("UPDATE teacher_profile9_10 SET allotted_school=NULL, allotted_udise=NULL, assigned_block=NULL, status=NULL, fulfilled_pref=NULL, allotted_distance_km=NULL")
+        conn.commit()
+        return jsonify({"success": True})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"success": False, "message": str(e)})
+    finally:
+        cur.close()
+        conn.close()
 
 @app.route("/download_bulk_report9_10")
 def download_bulk_report9_10():

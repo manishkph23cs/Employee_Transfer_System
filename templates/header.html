@@ -26,7 +26,7 @@
       flex: 1;
     }
     .custom-footer {
-      background-color: #0d6efd;
+      background-color: #310dfd;
       color: white;
       padding: 10px 0;
       margin-top: 40px;
@@ -36,19 +36,31 @@
   </style>
 </head>
 <body class="bg-light">
+<header class="custom-header d-flex align-items-center justify-content-between px-4">
+  <!-- Left Logo -->
+  <img src="{{ url_for('static', filename='images/Bihar.jpeg') }}" alt="Bihar Logo" class="logo">
 
-  <!-- 🔹 HEADER -->
-  <header class="custom-header d-flex align-items-center justify-content-between px-4">
-    <img src="./static/images/Bihar.jpeg" alt="Bihar Logo" class="logo">
-    <h2 class="header-title">Employee Transfer Management Information System (ETMIS)</h2>
+  <!-- Title -->
+  <h2 class="header-title text-center">Teacher Transfer Management Information System (TTMIS)</h2>
 
+  <!-- Right section: NIC Logo + User Name + Logout -->
+  <div class="d-flex align-items-center gap-3">
+    <img src="{{ url_for('static', filename='images/Nic.jpeg') }}" alt="NIC Logo" height=100 class="logo"><br>
 
-    
-    <img src="./static/images/Nic.jpeg" alt="NIC Logo" class="logo">
-  </header>
+    {% if session.get('user_name') %}
+      <span class="fw-bold text-white">User: {{ session['user_name'] }}</span>
+      <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">Login</a>
+       
+    {% else %}
+     <a href="{{ url_for('login') }}" class="btn btn-primary btn-sm">Log Out</a>
+      
+    {% endif %}
+  </div>
+  
+</header>
 
   <!-- 🔸 MAIN CONTENT (Sign Up Form Placeholder) -->
-  <main class="container mt-5">
+  <main>
     <!-- Add your sign-up form here -->
   </main>
 
