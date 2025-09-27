@@ -9,6 +9,9 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib import colors
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
@@ -60,7 +63,7 @@ SUBJECT_VAC_COL_MAP9_10 = {
     "art": "art",
 }
 
-SUBJECT_VAC_COL_MAP = {
+SUBJECT_VAC_COL_MAP6_8= {
     "HINDI": "hindi",
     "URDU": "urdu",
     "BANGLA": "bangla",
@@ -494,6 +497,7 @@ def employee_entry():
     cur.close()
     conn.close()
     return render_template("employee_entry.html", data=teacher_data, available_blocks=available_blocks)
+
 # ------------------------
 # Employee Entry6_8
 # ------------------------
@@ -727,40 +731,82 @@ def employee_entry6_8():
     conn.close()
     return render_template("employee_entry6_8.html", data=teacher_data, available_blocks=available_blocks)
 
-#clearing allotments    
+
+#clearing allotments1-5
 @app.route("/clear_allotments", methods=["POST"])
 def clear_allotments():
     conn = get_db_connection()
-    cur = conn.cursor()
-
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
     try:
-        # 1. Reset teacher_profile allotments
-        # (remove assigned school, block, and status)
+        # 1️⃣ Fetch all teachers who have been allotted
         cur.execute("""
-            UPDATE teacher_profile 
-            SET allotted_school = NULL, 
-                allotted_udise = NULL,
-                 allotted_distance_km = NULL,
-                    assigned_block = NULL,
-                status = 'Pending',
-                fulfilled_pref = NULL
+            SELECT teacher_id, subject, allotted_udise 
+            FROM teacher_profile 
+            WHERE allotted_udise IS NOT NULL AND allotted_udise <> ''
         """)
+        teachers = cur.fetchall()
 
-        # 2. Restore vacancies in primary1_5
-        # (assuming we have an 'original_vacancy' column)
+        # Initialize summary counters
+        total_cleared = 0
+        teachers_per_subject = {}
+        vacancies_restored_per_subject = {}
+
+        for t in teachers:
+            total_cleared += 1
+            # Normalize subject
+            subject = (t['subject'] or '').strip().upper()
+            udise = t['allotted_udise']
+
+            # Track summary
+            teachers_per_subject[subject] = teachers_per_subject.get(subject, 0) + 1
+            vacancies_restored_per_subject[subject] = vacancies_restored_per_subject.get(subject, 0) + 1
+
+            # Restore vacancy safely
+            vac_col = SUBJECT_VAC_COL_MAP.get(subject)
+            if vac_col and udise:
+                cur.execute(
+                    f"UPDATE primary1_5 "
+                    f"SET {vac_col} = COALESCE({vac_col},0)+1 "
+                    f"WHERE udise=%s",
+                    (udise,)
+                )
+
+        # 2️⃣ Reset teacher allotments
         cur.execute("""
-            UPDATE primary1_5
-            SET current_vacancy = original_vacancy
+            UPDATE teacher_profile
+            SET allotted_school = NULL,
+                allotted_udise = NULL,
+                assigned_block = NULL,
+                status = 'Pending',
+                fulfilled_pref = NULL,
+                allotted_distance_km = NULL
         """)
 
         conn.commit()
-        return jsonify({"success": True})
+
+        # 3️⃣ Ensure every mapped subject appears in summary even if count is 0
+        for subj in SUBJECT_VAC_COL_MAP.keys():
+            teachers_per_subject.setdefault(subj, 0)
+            vacancies_restored_per_subject.setdefault(subj, 0)
+
+        # 4️⃣ Return full summary
+        return jsonify({
+            "success": True,
+            "message": "Allotments cleared and vacancies restored.",
+            "summary": {
+                "total_teachers_cleared": total_cleared,
+                "teachers_per_subject": teachers_per_subject,
+                "vacancies_restored_per_subject": vacancies_restored_per_subject
+            }
+        })
+
     except Exception as e:
         conn.rollback()
         return jsonify({"success": False, "message": str(e)})
     finally:
         cur.close()
         conn.close()
+
 
 
 
@@ -927,6 +973,7 @@ def allot_teacher():
 def bulk_allotment_page():
     return render_template("bulk_allotment.html")
 
+
 @app.route("/allot_all_teachers", methods=["POST"])
 def allot_all_teachers():
     conn = get_db_connection()
@@ -1032,10 +1079,9 @@ def allot_all_teachers():
                     }
                     fulfilled_pref = idx
 
-            # STEP 2: Fallback nearest school within 7km if no preference has vacancy
+            # STEP 2: Fallback nearest school if no pref has vacancy
             if not nearest:
                 for idx, ud in enumerate(prefs, start=1):
-                    # lat/lon of preference
                     cur.execute("SELECT school_lat, school_long FROM primary1_5 WHERE udise=%s", (ud,))
                     row = cur.fetchone()
                     if not row or not row.get('school_lat') or not row.get('school_long'):
@@ -1046,10 +1092,10 @@ def allot_all_teachers():
                     except:
                         continue
 
-                    # Get all schools with vacancy
                     cur.execute("""
                         SELECT udise, school_name, school_lat, school_long,
-                               vac_sub1, vac_sub2, vac_sub3, vac_sub4, vac_sub5
+                               vac_sub1, vac_sub2, vac_sub3, vac_sub4, vac_sub5,
+                               block, cluster
                         FROM primary1_5
                     """)
                     schools = cur.fetchall()
@@ -1065,7 +1111,7 @@ def allot_all_teachers():
                             continue
 
                         dist = haversine_km(pref_lat, pref_lon, s_lat, s_lon)
-                        if dist >  0 and dist < nearest_dist:
+                        if dist > 0 and dist < nearest_dist:
                             nearest_dist = dist
                             nearest = {
                                 "udise": s['udise'],
@@ -1082,7 +1128,7 @@ def allot_all_teachers():
                     if nearest:
                         break
 
-            # STEP 3: Allot teacher if nearest school found
+            # STEP 3: Allot teacher if nearest found
             if nearest:
                 try:
                     assigned_block = nearest.get('block') or nearest.get('cluster') or "Unknown"
@@ -1151,14 +1197,51 @@ def allot_all_teachers():
         cur.close()
         conn.close()
 
-    # Preference fulfillment percentages
     total = sum(pref_count.values()) or 1
-    pref_percentages = [{"pref": k, "percentage": round(v*100/total,2)} for k,v in pref_count.items() if v>0]
+    pref_percentages = [{"pref": k, "percentage": round(v*100/total, 2)} for k, v in pref_count.items() if v > 0]
 
     return jsonify({"summary": result_summary, "pref_percentages": pref_percentages})
 
 
+@app.route("/clear_allotments1_5", methods=["POST"])
+def clear_allotments1_5():
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        conn.autocommit = False
+        
+        cur.execute("SELECT teacher_id, subject, allotted_udise FROM teacher_profile WHERE allotted_udise IS NOT NULL AND allotted_udise<>''")
+        teachers = cur.fetchall()
+        for t in teachers:
+            subject = (t['subject'] or '').upper()
+            vac_col = SUBJECT_VAC_COL_MAP.get(subject)
+            if vac_col and t['allotted_udise']:
+                cur.execute(f"""
+                    UPDATE primary1_5 
+                    SET {vac_col} = COALESCE({vac_col},0)+1 
+                    WHERE udise=%s
+                """, (t['allotted_udise'],))
+            else:
+                print(f"⚠️ Skipping teacher {t['teacher_id']} - subject not mapped or no allotted_udise")
 
+        cur.execute("""
+            UPDATE teacher_profile 
+            SET allotted_school=NULL, 
+                allotted_udise=NULL, 
+                status=NULL, 
+                assigned_block=NULL, 
+                fulfilled_pref=NULL, 
+                allotted_distance_km=NULL
+        """)
+
+        conn.commit()
+        return jsonify({"success": True, "message": "Allotments cleared and vacancies restored."})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"success": False, "message": str(e)})
+    finally:
+        cur.close()
+        conn.close()
 @app.route("/download_bulk_report")
 def download_bulk_report():
     conn = get_db_connection()
@@ -1213,6 +1296,7 @@ def download_bulk_report():
         download_name="bulk_allotment_report.pdf",
         mimetype="application/pdf"
     )
+
 # ------------------------
 # Bulk Allotment 6–8
 # ------------------------
@@ -1291,7 +1375,7 @@ def allot_all_teachers6_8():
             nearest = None
             nearest_dist = float('inf')
             fulfilled_pref = None
-            vac_col_for_subject = SUBJECT_VAC_COL_MAP.get(subject)
+            vac_col_for_subject = SUBJECT_VAC_COL_MAP6_8.get(subject)
 
             # STEP 1: Check all preferences in uprprimary6_8
             for idx, ud in enumerate(prefs, start=1):
