@@ -1700,6 +1700,80 @@ def vacancy_entry6_8():
         return redirect("/vacancy_entry6_8")
 
     return render_template("vacancy_entry6_8.html")
+#clear_allotment6_8
+@app.route("/clear_allotments6_8", methods=["POST"])
+def clear_allotments6_8():
+    conn = get_db_connection()
+    cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
+    try:
+        # 1️⃣ Fetch all teachers who have been allotted
+        cur.execute("""
+            SELECT teacher_id, subject, allotted_udise 
+            FROM teacher_profile6_8
+            WHERE allotted_udise IS NOT NULL AND allotted_udise <> ''
+        """)
+        teachers = cur.fetchall()
+
+        # Initialize summary counters
+        total_cleared = 0
+        teachers_per_subject = {}
+        vacancies_restored_per_subject = {}
+
+        for t in teachers:
+            total_cleared += 1
+            subject = (t['subject'] or '').strip().upper()
+            udise = t['allotted_udise']
+
+            # Track summary
+            teachers_per_subject[subject] = teachers_per_subject.get(subject, 0) + 1
+            vacancies_restored_per_subject[subject] = vacancies_restored_per_subject.get(subject, 0) + 1
+
+            # Restore vacancy
+            vac_col = SUBJECT_VAC_COL_MAP6_8.get(subject)
+            if vac_col and udise:
+                cur.execute(
+                    f"UPDATE uprprimary6_8 "
+                    f"SET {vac_col} = COALESCE({vac_col},0)+1 "
+                    f"WHERE udise=%s",
+                    (udise,)
+                )
+
+        # 2️⃣ Reset teacher allotments
+        cur.execute("""
+            UPDATE teacher_profile6_8
+            SET allotted_school = NULL,
+                allotted_udise = NULL,
+                assigned_block = NULL,
+                status = 'Not Allotted',
+                fulfilled_pref = NULL,
+                allotted_distance_km = NULL
+        """)
+
+        conn.commit()
+
+        # 3️⃣ Ensure every mapped subject appears in summary
+        for subj in SUBJECT_VAC_COL_MAP6_8.keys():
+            teachers_per_subject.setdefault(subj, 0)
+            vacancies_restored_per_subject.setdefault(subj, 0)
+
+        # 4️⃣ Return summary
+        return jsonify({
+            "success": True,
+            "message": "Allotments cleared and vacancies restored (6–8).",
+            "summary": {
+                "total_teachers_cleared": total_cleared,
+                "teachers_per_subject": teachers_per_subject,
+                "vacancies_restored_per_subject": vacancies_restored_per_subject
+            }
+        })
+
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"success": False, "message": str(e)})
+    finally:
+        cur.close()
+        conn.close()
+
 
 # Route to fetch school details by UDISE code for uprprimary6_8
 @app.route("/get_school6_8/<udise>")
@@ -2796,5 +2870,49 @@ def download_bulk_report11_12():
     pdf.save()
     buffer.seek(0)
     return send_file(buffer, as_attachment=True, download_name="bulk_allotment_report11_12.pdf", mimetype="application/pdf")
+# ----------------------
+# Back Button Route
+# ----------------------
+@app.route('/back_dashboard')
+def back_dashboard():
+    role = session.get('role', 'operator')
+    if role == 'nodal':
+        return redirect(url_for('nodal_dashboard'))
+    else:
+        return redirect(url_for('operator_dashboard'))
+
+# ----------------------
+# Clear Preferences Route
+# ----------------------
+@app.route('/clear_preferences', methods=['POST'])
+def clear_preferences():
+    teacher_id = request.form.get('teacher_id')
+    if not teacher_id:
+        return jsonify({"error": "Teacher ID is required"}), 400
+
+    conn = get_db_connection()
+    cur = conn.cursor()
+    try:
+        # Clear all preference columns
+        cur.execute("""
+            UPDATE teacher_profile
+            SET block1=NULL, cluster1=NULL, school1=NULL, udise1=NULL,
+                block2=NULL, cluster2=NULL, school2=NULL, udise2=NULL,
+                block3=NULL, cluster3=NULL, school3=NULL, udise3=NULL,
+                block4=NULL, cluster4=NULL, school4=NULL, udise4=NULL,
+                block5=NULL, cluster5=NULL, school5=NULL, udise5=NULL,
+                block6=NULL, cluster6=NULL, school6=NULL, udise6=NULL,
+                block7=NULL, cluster7=NULL, school7=NULL, udise7=NULL,
+                block8=NULL, cluster8=NULL, school8=NULL, udise8=NULL,
+                block9=NULL, cluster9=NULL, school9=NULL, udise9=NULL,
+                block10=NULL, cluster10=NULL, school10=NULL, udise10=NULL
+            WHERE teacher_id=%s
+        """, (teacher_id,))
+        conn.commit()
+        return jsonify({"success": True, "message": "Preferences cleared successfully"})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({"error": str(e)}), 500
+
 if __name__ == "__main__":
     app.run(debug=True)
